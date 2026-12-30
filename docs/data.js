@@ -1,5 +1,5 @@
 /* Food Empire: all balance numbers, shop layouts and texts live here. No 3D, no DOM. */
-const VERSION = '2.1';                       // distance between two shops along the street
+const VERSION = '2.2';                       // distance between two shops along the street
 const RUSH_EVERY = 150, RUSH_LEN = 25;
 const MILESTONES = [1, 10, 50, 100, 250, 500], MILE_PAY = [3, 10, 30, 60, 150, 400]; // reward = base value x this
 const SKILLS = {                      // global abilities, 4 levels each
@@ -76,7 +76,7 @@ it: {
   title: 'Food Empire', sub: 'Idle Tycoon', play: 'Inizia', cont: 'Continua',
   story: 'Hai un piccolo ristorante di sushi in Via dei Sapori e nessun dipendente. Pesca, taglia, servi, incassa. Poi allarga l\'edificio: bar, reception e un hotel a cinque stelle.',
   how: 'Trascina il dito o usa WASD per muoverti. Tocca una postazione per andarci. Fermati vicino per lavorare.',
-  shop: { sushi: 'Ristorante di sushi', bar: 'Bar', rec: 'Reception', rooms: 'Camere' },
+  shop: { sushi: 'Friends Sushi Restaurant', bar: 'Bar', rec: 'Reception', rooms: 'Camere' },
   st: { pier: 'Pontile', board: 'Tagliere', plate: 'Impiattamento', fruit: 'Frutta', juicer: 'Spremitura', shaker: 'Shaker', desk: 'Banco reception', lift: 'Ascensore', register: 'Cassa', counter: 'Bancone', bin: 'Cestino', pad: 'Pedana' },
   item: { fish: 'Pesce', cut: 'Porzioni di pesce', roll: 'Sushi', fruit: 'Frutta', juice: 'Succo', drink: 'Drink' },
   rec: { salmon: 'Salmone', tuna: 'Tonno', shrimp: 'Gambero', onigiri: 'Onigiri', mixed: 'Sushi misto', lobster: 'Aragosta', imperial: 'Sushi imperiale', orange: 'Spremuta', lemonade: 'Limonata', berry: 'Frutti di bosco', tropical: 'Tropicale', blue: 'Laguna blu' },
@@ -117,7 +117,7 @@ en: {
   title: 'Food Empire', sub: 'Idle Tycoon', play: 'Start', cont: 'Continue',
   story: 'You own a tiny sushi place on Via dei Sapori, and you have no staff. Fish, slice, serve, get paid. Then grow the building: a bar, a reception and a five-star hotel.',
   how: 'Drag your finger or use WASD to move. Tap a station to walk there. Stop next to it to work.',
-  shop: { sushi: 'Sushi restaurant', bar: 'Bar', rec: 'Reception', rooms: 'Rooms' },
+  shop: { sushi: 'Friends Sushi Restaurant', bar: 'Bar', rec: 'Reception', rooms: 'Rooms' },
   st: { pier: 'Pier', board: 'Cutting board', plate: 'Plating', fruit: 'Fruit', juicer: 'Juicer', shaker: 'Shaker', desk: 'Front desk', lift: 'Lift', register: 'Till', counter: 'Counter', bin: 'Bin', pad: 'Pad' },
   item: { fish: 'fish', cut: 'fish portions', roll: 'sushi', fruit: 'fruit', juice: 'juice', drink: 'drink' },
   rec: { salmon: 'Salmon', tuna: 'Tuna', shrimp: 'Shrimp', onigiri: 'Onigiri', mixed: 'Mixed sushi', lobster: 'Lobster', imperial: 'Imperial sushi', orange: 'Orange juice', lemonade: 'Lemonade', berry: 'Berry mix', tropical: 'Tropical', blue: 'Blue lagoon' },
