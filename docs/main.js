@@ -54,6 +54,10 @@ const water = new T.Mesh(new T.PlaneGeometry(60, 40, 40, 26), waterMat); water.r
 { const bank = Models.Kit; const k = new bank(); k.m('grass').box(34, .5, 8, 0x86bf5e, -21.7, -.6, 14).m('stone').box(34, .5, 5, 0xe9d3b0, -21.7, -.585, 10); { const m = k.mesh(false); m.position.y = -.05; scene.add(m); } }
 
 globalThis.foodEmpireView = { ren, cam, scene, zoom: 1 }; // for checking speed and close-ups
+/* The player's character belongs to this phone: it has its own place, so restarting or moving a game never changes it. */
+const MEKEY = 'foodEmpire.me', cleanName = n => [...String(n ?? '').replace(/[<>&"`\\\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim()].slice(0, 14).join(''), esc = t => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+function goodLook(o) { const l = { ...Models.DEF }; if (o.sex === 'f') l.sex = 'f'; for (const k in Models.LOOK) if (Number.isInteger(o[k]) && o[k] >= 0 && o[k] < Models.LOOK[k].length) l[k] = o[k]; return { ...l, name: cleanName(o.name) }; }
+function loadMe() { try { const o = JSON.parse(localStorage.getItem(MEKEY)); const l = o && goodLook(o); return l && l.name ? l : null; } catch { return null; } }
 /* ---------- shops in the scene ---------- */
 const views = SHOPS.map((d, i) => { const g = new T.Group(); g.position.x = d.X; scene.add(g); return { i, g, st: {}, workers: {}, sig: {}, built: null }; });
 function signTex(s, color) { const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const x = c.getContext('2d'); x.fillStyle = color; x.beginPath(); x.roundRect ? x.roundRect(4, 4, 1016, 152, 44) : x.rect(4, 4, 1016, 152); x.fill(); x.lineWidth = 9; x.strokeStyle = '#ffc23c'; x.stroke(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; let f = 100; do x.font = `700 ${f}px Fredoka, "Trebuchet MS", sans-serif`; while (x.measureText(s).width > 930 && (f -= 4)); x.fillText(s, 512, 86); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; }
@@ -91,7 +95,8 @@ function buildHotel() {
   h.rooms.forEach((q, k) => { if (!q) return; const key = JSON.stringify(q.lv), m = ROOM(k); let r = HV.rooms[k]; if (r?.key === key) return; if (r) { r.g.parent?.remove(r.g); r.g.traverse(o => o.geometry && o !== r.mess && o.geometry.dispose()); } r = HV.rooms[k] = { key, g: HotelView.room(k, q), mess: HotelView.mess() }; r.g.add(r.mess); r.g.position.set(m.cx, 0, m.cz); HV.floors[m.f].add(r.g); });
 }
 buildHotel();
-const inScene = p => (scene.add(p), p), hero = inScene(Models.hero()), custV = new Map(), carrV = new Map(), guestV = new Map(), maidV = new Map(); let clerk = null;
+const inScene = p => (scene.add(p), p), custV = new Map(), carrV = new Map(), guestV = new Map(), maidV = new Map(); let clerk = null;
+let me = loadMe(), hero = inScene(Models.hero(me || undefined));
 const baseY = () => G.S.f * FH;
 const arrow = new T.Mesh(new T.ConeGeometry(.3, .6, 28), new T.MeshPhysicalMaterial({ color: 0xffb92e, metalness: .4, roughness: .2, clearcoat: 1, emissive: 0x6a4000 })); arrow.rotation.x = Math.PI; scene.add(arrow);
 /* particles */
@@ -158,7 +163,7 @@ function camera(dt, snap) {
   const k = snap ? 1 : 1 - Math.exp(-dt * 5); focus.x += (tx0 - focus.x) * k; focus.z += (tz0 - focus.z) * k; focus.y += (baseY() - focus.y) * k; dist += (td - dist) * k; cam.position.copy(dirStd).multiplyScalar(dist).add(focus); cam.lookAt(focus); cam.updateMatrixWorld(); ppu = H / 2 / Math.tan(cam.fov * Math.PI / 360) / dist;
   const r = Math.min(24, dist * .72), sc = sun.shadow.camera; if (Math.abs(sc.right - r) > 1) { sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 1; sc.far = 80; sc.updateProjectionMatrix(); } const q = v => Math.round(v * 4) / 4; sun.target.position.set(q(focus.x), q(focus.y), q(focus.z)); sun.position.set(q(focus.x) - 11, q(focus.y) + 24, q(focus.z) + 9);
 }
-function size() { ren.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); camera(0, true); } addEventListener('resize', size);
+function size() { ren.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); camera(0, true); mkSize(); } addEventListener('resize', size);
 
 /* ---------- labels over the world ---------- */
 const labs = new Map(), lroot = $('labels'); let labT = 0; const vis = new Set();
@@ -181,6 +186,41 @@ function shopLabels(i) {
   if (!mini && S.hands.length) lab(K + 'bin', X + BIN.x, 1.1, BIN.z, cls('bin'), `<div class="tag">${tx('st.bin')}${G.act === BIN ? `<small>${tx('tapBin')}</small>` : ''}</div>`, go('bin'));
   for (const c of G.ctx[i].cust) if ((c.st === 'q' && (c.slot === 0 || ppu > 34)) || (c.st === 'sit' && !tiny)) lab('c' + c.id, c.x, c.st === 'sit' ? 1.85 : c.bs != null ? 2.15 : 2, c.z, 'cu', `<div class="bub${c.vip ? ' vip' : ''}">${img(d.final + ':' + c.rec)}${c.qty - c.got}</div>`);
 }
+/* ---------- character maker ---------- */
+let making = null; const MK = {}; // MK: its own little stage
+function mkStage() {
+  if (MK.s) return; const s = MK.s = new T.Scene(), c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), g = x.createRadialGradient(256, 200, 20, 256, 230, 400); g.addColorStop(0, '#ffe08a'); g.addColorStop(.5, '#f79a4a'); g.addColorStop(1, '#d8432c'); x.fillStyle = g; x.fillRect(0, 0, 512, 512); s.background = new T.CanvasTexture(c); s.background.colorSpace = T.SRGBColorSpace;
+  s.environment = env; s.add(new T.HemisphereLight(0xfff3e0, 0xb06a4a, 1.1)); const l = new T.DirectionalLight(0xffe8c8, 3); l.position.set(-3, 6, 5); l.castShadow = true; l.shadow.mapSize.setScalar(1024); Object.assign(l.shadow.camera, { left: -2, right: 2, top: 2.4, bottom: -2, near: 1, far: 16 }); l.shadow.bias = -.0008; l.shadow.normalBias = .02; s.add(l);
+  MK.turn = new T.Group(); s.add(MK.turn); MK.turn.add(new Models.Kit().m('wood').cyl(.92, 1, .16, 0xa8612c, 0, -.16, 0).m('gold').ring(.95, .03, 0xffc53d, 0, -.03, 0).m('cloth').cyl(.74, .74, .02, 0xb3202e, 0, -.004, 0).mesh()); MK.cam = new T.PerspectiveCamera(28, 1, .1, 60);
+}
+function mkDress() { const old = MK.hero; MK.hero = Models.hero(making.l); if (old) { MK.turn.remove(old); MK.hero.ph = old.ph; const k = JSON.stringify({ ...making.l, name: 0 }); if (MK.lastL && JSON.stringify({ ...MK.lastL, name: 0 }) !== k && !(me && JSON.stringify({ ...me, name: 0 }) === JSON.stringify({ ...MK.lastL, name: 0 }))) Models.forget(MK.lastL); } MK.lastL = { ...making.l }; MK.turn.add(MK.hero); }
+function mkDraw() {
+  const l = making.l, M = Models.LOOK, hex = c => '#' + c.toString(16).padStart(6, '0'), row = (k, f) => `<span class="mkl" id="mkl-${k}">${tx('mk.' + k)}</span><div class="mkr" role="group" aria-labelledby="mkl-${k}" data-row="${k}">${f}</div>`, btn = (k, v, y, t, c) => `<button type="button" data-k="${k}" data-i="${v}" aria-pressed="${y}" class="${y ? 'y' : ''}${c != null ? ' sw2' : ''}"${c != null ? ` style="background:${hex(c)}" aria-label="${tx('mk.' + k)} ${v + 1}"` : ''}>${t}</button>`;
+  const sw = k => row(k, M[k].map((c, i) => btn(k, i, l[k] === i, '', c)).join('')), ch = k => row(k, M[k].map((n, i) => btn(k, i, l[k] === i, tx('mk.v.' + (k === 'hat' && n === 'chef' ? 'chefhat' : n)))).join('')), b = $('mkb'), sc = b.scrollTop, xs = Object.fromEntries([...b.querySelectorAll('[data-row]')].map(e => [e.dataset.row, e.scrollLeft]));
+  if (!$('mkn')) { b.innerHTML = `<h2></h2><label for="mkn"></label><input id="mkn" name="chef" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"><div id="mko"></div><small></small>`; $('mkn').value = l.name || ''; $('mkn').addEventListener('input', () => { making.l.name = cleanName($('mkn').value); $('mkn').classList.remove('bad'); mkName(); }); }
+  b.querySelector('h2').textContent = tx(making.first ? 'mk.title' : 'mk.edit'); b.querySelector('label').textContent = tx('mk.name'); $('mkn').placeholder = tx('mk.nameP'); b.querySelector('small').textContent = tx('mk.later');
+  $('mko').innerHTML = row('sex', btn('sex', 'm', l.sex === 'm', tx('mk.m')) + btn('sex', 'f', l.sex === 'f', tx('mk.f'))) + sw('skin') + ch('hair') + sw('hairC') + ch('fit') + sw('col') + ch('hat'); b.scrollTop = sc; for (const e of b.querySelectorAll('[data-row]')) e.scrollLeft = xs[e.dataset.row] || 0;
+  $('mks').textContent = tx(making.first ? 'mk.go' : 'mk.save'); $('maker').querySelector('[data-mk=rnd]').textContent = tx('mk.rnd'); const c = $('maker').querySelector('[data-mk=cancel]'); c.textContent = tx('mk.cancel'); c.hidden = making.first; mkName();
+}
+const mkName = () => { const e = $('mkt').firstChild; e.textContent = making.l.name || '…'; };
+function openMaker(first) { show(null); keys.clear(); G.input.x = G.input.z = 0; mkStage(); making = { first, l: { ...Models.DEF, name: '', ...me }, spin: 0, touched: !first }; $('mkb').innerHTML = ''; $('maker').hidden = false; document.body.classList.add('making'); mkDress(); mkDraw(); mkSize(); MK.turn.rotation.y = -.25; }
+function closeMaker(keep) {
+  const first = making.first; if (keep) { me = goodLook(making.l); try { localStorage.setItem(MEKEY, JSON.stringify(me)); } catch { } scene.remove(hero); hero = inScene(Models.hero(me)); }
+  making = null; $('maker').hidden = true; document.activeElement?.blur?.(); document.body.classList.remove('making'); ren.shadowMap.needsUpdate = true; lastT = performance.now(); hudT = 0; if (first) { begin(); toast(tx(me.sex === 'f' ? 'mk.hiF' : 'mk.hi', me.name), 'g', 4500); } else if (keep) toast(tx('mk.saved'), 'g');
+}
+$('maker').querySelector('form').addEventListener('submit', e => { e.preventDefault(); if (!making.l.name) { $('mkn').classList.add('bad'); $('mkb').scrollTop = 0; toast(tx('mk.need'), 'r'); return $('mkn').focus(); } Sound.play('buy'); closeMaker(true); });
+$('mkb').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'mkn') { e.preventDefault(); e.target.blur(); } });
+/* first time only: boy and girl start with a different look, until something is picked by hand */
+const START = { m: { hair: 0, hairC: 1, fit: 0, col: 0, hat: 1 }, f: { hair: 6, hairC: 2, fit: 0, col: 7, hat: 1 } };
+$('maker').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !making) return; const { k, i, mk } = b.dataset, l = making.l; if (mk === 'cancel') return closeMaker(false);
+  if (mk === 'rnd') { for (const q in Models.LOOK) l[q] = Math.floor(Math.random() * Models.LOOK[q].length); making.touched = true; making.spin = 7; } else if (k === 'sex') { l.sex = i; if (!making.touched) Object.assign(l, START[i]); } else if (k) { l[k] = +i; if (k !== 'skin') making.touched = true; } else return;
+  Sound.init(); Sound.play('pop'); mkDress(); mkDraw(); const y = $('mkb').querySelector(`[data-k="${k}"][data-i="${i}"]`); if (y) y.focus({ preventScroll: true });
+});
+{ let px = null; const m = $('maker'); m.addEventListener('pointerdown', e => { if (!e.target.closest('form')) { px = e.clientX; m.setPointerCapture(e.pointerId); } }); m.addEventListener('pointermove', e => { if (px != null) { MK.turn.rotation.y += (e.clientX - px) * .012; px = e.clientX; making.held = 1.6; } }); for (const t of ['pointerup', 'pointercancel']) m.addEventListener(t, () => px = null); }
+function mkSize() { if (!making) return; const W = innerWidth, H = innerHeight, c = MK.cam, wide = W >= H, card = Math.min(430, W * .56) + 16, th = 2 * Math.tan(c.fov * Math.PI / 360); c.aspect = W / H; c.setViewOffset(W, H, wide ? card / 2 : 0, wide ? 0 : H * .255, W, H); const d = wide ? Math.max(2.5 / th, 2.1 / (th * (W - card) / H)) : Math.max(2.25 / (th * .37), 2.2 / (th * W / H)); c.position.set(0, 1.35, d); c.lookAt(0, .84, 0); c.updateProjectionMatrix(); }
+function mkFrame(dt) { making.held = Math.max(0, (making.held || 0) - dt); if (making.spin > .02) { MK.turn.rotation.y += making.spin * dt * 1.6; making.spin *= Math.exp(-dt * 2.2); } else if (!making.held) { const w = Math.sin(clock * .7) * .38, d = Math.atan2(Math.sin(w - MK.turn.rotation.y), Math.cos(w - MK.turn.rotation.y)); MK.turn.rotation.y += d * Math.min(1, dt * 2); } Models.pose(MK.hero, dt, false, false, false); if (!ren.shadowMap.autoUpdate) ren.shadowMap.needsUpdate = true; ren.render(MK.s, MK.cam); }
+
 const starRow = n => `<i class="st">${'★'.repeat(n)}<u>${'★'.repeat(5 - n)}</u></i>`;
 function labels() {
   vis.clear(); const S = G.S, h = S.hotel, g = goalNow, mini = ppu < 24 ? ' mini' : '';
@@ -191,6 +231,7 @@ function labels() {
   } else h.rooms.forEach((q, k) => { const m = ROOM(k); if (m.f !== S.f) return; if (!q) { const o = Sim.offer('room:' + k); return lab('r' + k, m.cx, S.f * FH + 1.2, m.cz, 'plot' + mini, `<div class="tag">${m.n}<small>${o.need ? hNeed(o) : fmt(o.cost)}</small></div>`, 'up:H|room:' + k); }
     const st = Sim.roomState(k), n = Sim.nextPiece(k); lab('r' + k, m.cx + .6, S.f * FH + 1.5, m.cz - 1.9, (g?.id === 'room:' + k ? 'goal' : '') + mini, `<div class="tag ${st}">${m.n}${n ? chip('H|' + n.id) : ''}<small>${tx('st2.' + st)}</small>${st === 'dirty' && q.p ? bar(q.p) : ''}</div>`, 'room:' + k); });
   if (h.floors && (S.f || G.zone === 2)) lab('lift', LIFT.x, S.f * FH + 3.1, LIFT.z + .2, mini, `<div class="lifts">${Array.from({ length: h.floors + 1 }, (_, f) => `<b data-go="fl:${f}" class="${f === S.f ? 'y' : ''}">${f || tx('liftB')}</b>`).join('')}</div>`, 'lift');
+  if (me && playing) lab('me', S.x, baseY() + 2.02, S.z, 'cu' + mini, `<div class="nm">${esc(me.name)}</div>`);
   for (const [k, l] of labs) if (!vis.has(k)) { l.e.remove(); labs.delete(k); }
 }
 function fly(x, y, z, t, c) { if (document.hidden) return; V1.set(x, y, z).project(cam); if (Math.abs(V1.x) > 1 || Math.abs(V1.y) > 1) return; const e = document.createElement('div'), s = document.createElement('span'); e.className = 'fly'; s.textContent = t; if (c) s.style.color = c; e.append(s); e.style.transform = `translate(${(V1.x + 1) / 2 * innerWidth}px,${(1 - V1.y) / 2 * innerHeight}px)`; lroot.append(e); setTimeout(() => e.remove(), 1250); }
@@ -247,7 +288,7 @@ async function readCode(t) { const m = /^FE-([ZP])([A-Za-z0-9+/=]+)-([a-z0-9]+)$
 function copyCode() { const a = $('codeOut'), no = () => { a.focus(); a.select(); toast(tx('copyNo')); }; try { navigator.clipboard.writeText(code).then(() => toast(tx('copied'), 'g'), no); } catch { no(); } }
 async function loadCode() { const o = await readCode($('codeIn').value); if (!o) return toast(tx('badCode'), 'r', 5000); show(null); swapGame(o, 'loaded'); }
 navigator.storage?.persist?.().catch(() => {}); // ask the phone never to clear the save
-globalThis.foodEmpireApp = { tx, toast, save, playing: () => playing, paused: () => paused, lang: () => opt().lang };
+globalThis.foodEmpireApp = { tx, toast, save, playing: () => playing || !!making, paused: () => paused, lang: () => opt().lang };
 setInterval(save, 2500); addEventListener('pagehide', save);
 /* The game only runs while someone is playing: hidden page = stopped, two minutes without a touch = paused. */
 let paused = false, idle = 0; const IDLE = 120;
@@ -271,14 +312,14 @@ function tap(p) {
 $('goal').addEventListener('click', () => { Sound.init(); if (goalNow?.id) Sim.goTo(goalNow.id, goalNow.shop); else if (goalNow?.plan) openUp(goalNow.plan.id ? 'H|' + goalNow.plan.id : goalNow.plan.i + '|' + goalNow.plan.p.pad); });
 const DIR = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 const keyIn = () => { let x = 0, z = 0; for (const k of keys) { x += DIR[k][0]; z += DIR[k][1]; } const m = Math.hypot(x, z) || 1; G.input.x = x / m; G.input.z = z / m; };
-addEventListener('keydown', e => { if (e.key === 'Escape') return show(null); if (!DIR[e.code] || panel || paused || !G.S.started || !playing) return; e.preventDefault(); Sound.init(); keys.add(e.code); keyIn(); }); addEventListener('keyup', e => { if (keys.delete(e.code)) keyIn(); }); addEventListener('blur', () => { keys.clear(); if (!ptr) G.input.x = G.input.z = 0; });
+addEventListener('keydown', e => { if (e.key === 'Escape') return making && !making.first ? closeMaker(false) : show(null); if (!DIR[e.code] || panel || paused || making || !G.S.started || !playing) return; e.preventDefault(); Sound.init(); keys.add(e.code); keyIn(); }); addEventListener('keyup', e => { if (keys.delete(e.code)) keyIn(); }); addEventListener('blur', () => { keys.clear(); if (!ptr) G.input.x = G.input.z = 0; });
 
 /* ---------- panels ---------- */
 let panel = null, openPad = null, tab = 'sushi', focusId = null, playing = false, held = false; const pips = (n, m) => `<div class="pips">${Array.from({ length: m }, (_, k) => `<i class="${k < n ? 'y' : ''}"></i>`).join('')}</div>`;
 const PV = {
   skills: () => `<p>${tx('skillsNote')}</p>` + Object.keys(SKILLS).map(k => { const l = G.S.skills[k], c = l < 4 ? Sim.skillCost(k) : 0; return `<div class="row"><div><b>${tx('sk.' + k)}</b><small>${l > 3 ? tx('skD.' + k) : skillEx(k, l)}</small>${pips(l, 4)}</div><button class="big" data-skill="${k}" ${l > 3 || c > G.S.money ? 'disabled' : ''}>${l > 3 ? tx('max') : fmt(c)}</button></div>`; }).join(''),
   settings: () => { const o = opt(), seg = (k, xs) => `<div class="seg">${xs.map(([v, t]) => `<button data-set="${k}" data-v="${v}" class="${o[k] === v ? 'y' : ''}" aria-pressed="${o[k] === v}">${t}</button>`).join('')}</div>`, sw = k => `<button class="sw ${o[k] ? 'y' : ''}" role="switch" aria-checked="${o[k]}" aria-label="${tx(k)}" data-tog="${k}"></button>`;
-    return `<div class="row"><div><b>${tx('lang')}</b></div>${seg('lang', [['it', 'Italiano'], ['en', 'English']])}</div><div class="row"><div><b>${tx('view')}</b></div>${seg('view', [['std', tx('vStd')], ['all', tx('vAll')]])}</div><div class="row"><div><b>${tx('gfx')}</b></div>${seg('gfx', [['hi', tx('gHi')], ['lo', tx('gLo')]])}</div>` + ['follow', 'music', 'sfx'].map(k => `<div class="row"><div><b>${tx(k)}</b></div>${sw(k)}</div>`).join('') + `<div class="row"><div><b>${tx('move')}</b><small>${tx('moveB')}</small></div><button class="big" data-a="move">${tx('go')}</button></div><div class="row"><button class="big red" data-a="restart">${tx('restart')}</button></div>${spare() ? `<div class="row"><div><small>${tx('undoD')}</small></div><button class="big" data-do="undo">${tx('undo')}</button></div>` : ''}<p><small>${tx(canSave ? 'saveNote' : 'n.nosave')} ${tx('ver', VERSION)}</small></p>`; },
+    return `<div class="row"><div><b>${tx('mk.edit')}</b><small>${esc(me?.name || '')}</small></div><button class="big" data-do="maker">${tx('mk.change')}</button></div><div class="row"><div><b>${tx('lang')}</b></div>${seg('lang', [['it', 'Italiano'], ['en', 'English']])}</div><div class="row"><div><b>${tx('view')}</b></div>${seg('view', [['std', tx('vStd')], ['all', tx('vAll')]])}</div><div class="row"><div><b>${tx('gfx')}</b></div>${seg('gfx', [['hi', tx('gHi')], ['lo', tx('gLo')]])}</div>` + ['follow', 'music', 'sfx'].map(k => `<div class="row"><div><b>${tx(k)}</b></div>${sw(k)}</div>`).join('') + `<div class="row"><div><b>${tx('move')}</b><small>${tx('moveB')}</small></div><button class="big" data-a="move">${tx('go')}</button></div><div class="row"><button class="big red" data-a="restart">${tx('restart')}</button></div>${spare() ? `<div class="row"><div><small>${tx('undoD')}</small></div><button class="big" data-do="undo">${tx('undo')}</button></div>` : ''}<p><small>${tx(canSave ? 'saveNote' : 'n.nosave')} ${tx('ver', VERSION)}</small></p>`; },
   move: () => `<p>${tx('moveB')}</p><h3>${tx('out1')}</h3><textarea class="code" id="codeOut" readonly rows="3" aria-label="${tx('out1')}">${code}</textarea><button class="big" data-do="copy">${tx('copy')}</button><h3>${tx('in1')}</h3><textarea class="code" id="codeIn" rows="3" placeholder="${tx('paste')}" aria-label="${tx('paste')}" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><p><small>${tx('inNote')}</small></p><button class="big" data-do="load">${tx('load1')}</button>`,
   restart: () => `<p>${tx('restartB')}</p><p>${canSave ? tx('restartK') : ''}</p><div class="two-b"><button class="big" data-a="close">${tx('restartN')}</button><button class="big red" data-do="restart">${tx('restartY')}</button></div>`,
   news: () => `<ul>${L[opt().lang].newsL.map(t => `<li>${t}</li>`).join('')}</ul><button class="big" data-a="close">${tx('cont')}</button>`,
@@ -314,11 +355,13 @@ function show(p, keep) { if (p === panel) p = null; if (p === 'upgrades' && !kee
 addEventListener('pointerdown', () => held = true, true); addEventListener('pointerup', () => setTimeout(() => held = false, 60), true); addEventListener('pointercancel', () => held = false, true);
 document.addEventListener('click', e => {
   if (e.target === $('veil')) return show(null); const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset; Sound.init();
-  if (d.a === 'move') { Sound.play('ui'); makeCode().then(c => { code = c; show('move'); }); } else if (d.a) { Sound.play('ui'); show(d.a === 'close' ? null : d.a); } else if (d.do === 'copy') copyCode(); else if (d.do === 'load') loadCode(); else if (d.do) { const n = d.do === 'undo' ? spare() : null; if (d.do === 'undo' && !n) return; show(null); swapGame(n); } else if (d.lang) { opt().lang = d.lang; relang(); } else if (d.skill) { Sim.buySkill(d.skill); draw(true); } else if (d.tab) { tab = d.tab; openPad = focusId = null; draw(true); $('pb').scrollTop = 0; } else if (d.buy) buyRef(d.buy); else if (d.list) { openPad = openPad === d.list ? null : d.list; draw(true); }
+  if (d.a === 'move') { Sound.play('ui'); makeCode().then(c => { code = c; show('move'); }); } else if (d.a) { Sound.play('ui'); show(d.a === 'close' ? null : d.a); } else if (d.do === 'maker') openMaker(false); else if (d.do === 'copy') copyCode(); else if (d.do === 'load') loadCode(); else if (d.do) { const n = d.do === 'undo' ? spare() : null; if (d.do === 'undo' && !n) return; show(null); swapGame(n); } else if (d.lang) { opt().lang = d.lang; relang(); } else if (d.skill) { Sim.buySkill(d.skill); draw(true); } else if (d.tab) { tab = d.tab; openPad = focusId = null; draw(true); $('pb').scrollTop = 0; } else if (d.buy) buyRef(d.buy); else if (d.list) { openPad = openPad === d.list ? null : d.list; draw(true); }
   else if (d.set) { opt()[d.set] = d.v; if (d.set === 'lang') relang(); if (d.set === 'gfx') gfx(); draw(true); save(); } else if (d.tog) { const v = opt()[d.tog] = !opt()[d.tog]; if (d.tog !== 'follow') Sound.set(d.tog, v); draw(true); save(); }
 });
 function relang() { dispatchEvent(new Event('fe-lang')); document.documentElement.lang = opt().lang; setT('ist', tx('story')); setT('iho', tx('how')); setT('go', tx(raw?.started ? 'cont' : 'play')); document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('y', b.dataset.lang === opt().lang)); $('be').ariaLabel = tx('building'); $('upb').ariaLabel = tx('upgrades'); setT('pzt', tx('pauseT')); setT('pzb', tx('pauseB')); $('bs').ariaLabel = tx('settings'); $('bc').ariaLabel = tx('close'); $('skb').ariaLabel = tx('skills'); for (const v of views) if (v.sign) { v.sign.material.map?.dispose(); v.sign.material.map = shopSign(v.i); v.sign.material.needsUpdate = true; } hud(); labels(); }
-$('go').addEventListener('click', () => { Sound.init(); G.S.started = true; playing = true; $('intro').remove(); $('top').hidden = $('bot').hidden = false; if (old && raw.started) show('news'); lastT = performance.now(); });
+function begin() { G.S.started = true; playing = true; $('top').hidden = $('bot').hidden = false; if (old && raw.started) show('news'); lastT = performance.now(); }
+/* Everyone makes a character once: new players, and players who had the game before this existed. */
+$('go').addEventListener('click', () => { Sound.init(); $('intro').remove(); if (me) begin(); else openMaker(true); });
 
 /* ---------- graphics level ---------- */
 let light = false, fno = 0;
@@ -328,12 +371,13 @@ function gfx() { const hi = opt().gfx !== 'lo'; light = !hi; ren.shadowMap.autoU
 let lastT = performance.now(), hudT = 0, slow = 0, slowN = 0;
 function frame(now) {
   requestAnimationFrame(frame); let dt = (now - lastT) / 1000; lastT = now; const real = dt; dt = Math.max(0, Math.min(.12, dt)); clock += dt;
+  if (making) { if (!paused) mkFrame(dt); return; }
   if (playing && !paused && !document.hidden) { idle += real < 1 ? real : 0; if (idle > IDLE) { idle = 0; pause(true); } }
   if (playing && !paused) for (let t = dt; t > 1e-5; t -= 1 / 30) Sim.step(Math.min(t, 1 / 30));
   G.input.on = Math.hypot(G.input.x, G.input.z) > .12; hudT -= dt; if (hudT <= 0) { hudT = .12; hud(); labels(); } labT += dt; if (labT > .5) { labT = 0; draw(); }
   shown += (G.S.money - shown) * Math.min(1, dt * 12); if (Math.abs(G.S.money - shown) < 1) shown = G.S.money; setT('cash', fmt(shown));
   camera(dt); people(dt); atmosphere(dt); particles(dt); arrow.visible = playing && !!goalNow?.pos; if (arrow.visible) { arrow.position.set(goalNow.pos.x, baseY() + 3.7 + Math.sin(clock * 5) * .2, goalNow.pos.z); arrow.rotation.y = clock * 2; }
-  placeLabels(); if (light && ++fno % 3 === 0) ren.shadowMap.needsUpdate = true; ren.render(scene, cam);
+  { const l = labs.get('me'); if (l) l.p = [G.S.x, baseY() + 2.02, G.S.z]; } placeLabels(); if (light && ++fno % 3 === 0) ren.shadowMap.needsUpdate = true; ren.render(scene, cam);
   if (playing && real < .5) { slow += real; if (++slowN === 90) { if (slow / 90 > 1 / 32) { if (ratio > 1) { ratio = Math.max(1, ratio * .8); ren.setPixelRatio(ratio); ren.setSize(innerWidth, innerHeight); } else if (!light) { light = true; ren.shadowMap.autoUpdate = false; Models.quality(false); } } slow = slowN = 0; } } // softer picture on slower phones, to stay smooth
 }
 Sound.set('music', opt().music); Sound.set('sfx', opt().sfx); Sound.shop(0); focus.y = baseY(); shown = G.S.money; size(); relang(); camera(0, true); gfx(); $('go').disabled = false; requestAnimationFrame(frame); document.fonts?.ready.then(() => document.fonts.load('700 40px Fredoka')).then(relang).catch(() => {});
