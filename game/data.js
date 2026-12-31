@@ -1,5 +1,5 @@
 /* Food Empire: all balance numbers, shop layouts and texts live here. No 3D, no DOM. */
-const VERSION = '3.0';                       // distance between two shops along the street
+const VERSION = '3.1';                       // distance between two shops along the street
 const RUSH_EVERY = 150, RUSH_LEN = 25;
 const MILESTONES = [1, 10, 50, 100, 250, 500], MILE_PAY = [3, 10, 30, 60, 150, 400]; // reward = base value x this
 const SKILLS = {                      // global abilities, 4 levels each
