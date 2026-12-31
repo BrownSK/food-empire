@@ -1,5 +1,5 @@
 /* Food Empire: all balance numbers, shop layouts and texts live here. No 3D, no DOM. */
-const VERSION = '2.3';                       // distance between two shops along the street
+const VERSION = '3.0';                       // distance between two shops along the street
 const RUSH_EVERY = 150, RUSH_LEN = 25;
 const MILESTONES = [1, 10, 50, 100, 250, 500], MILE_PAY = [3, 10, 30, 60, 150, 400]; // reward = base value x this
 const SKILLS = {                      // global abilities, 4 levels each
@@ -29,9 +29,37 @@ const SHOPS = [
       { id: 'shaker', in: ['juice'], out: 'drink', rs: 1, t: 1, x: 8, z: -5.7, w: 2.6, d: 1.1, role: 'mixologist' }],
     hires: [['cashier', 14], ['picker', 18], ['juicerman', 28], ['carrier', 28], ['mixologist', 40], ['manager', 60]] },
 ];
+/* ---------- the fifteen places on the street ----------
+   They work like the restaurant: storeroom, preparation, counter, till. Behind the counter guests use the place itself.
+   Every player gets them in a different order: slot k stands at P0 + PW * k and earns PLACE_V(k).
+   spots: x, z, direction, what people do there. Two are open at first, two more with each level of "more places". */
+const P0 = 63.4, PW = 17.4, PLACE_V = k => Math.round(75 * Math.pow(1.27, k)), PLACE_COST = k => 42000 * Math.pow(1.4, k);
+const N_ = Math.PI, row_ = (xs, z, r, a) => xs.map(x => [x, z, r, a]), XS = [.8, 4.2, -2.6, 7.6];
+const PLACES = [
+  { id: 'gym', A: 'powder', B: 'shake', t: 9, c: { wall: 0x2b3a55, trim: 0xd8432c, floor: [0x4a4f5c, 0x434854], top: 0xf0ede6 }, tint: [0xf3e2b8, 0xe0577f, 0x6b3f26], spots: [...row_(XS, -11.4, 0, 'run'), ...row_(XS, -16.6, 0, 'lift')], sol: s => [s[0] - .55, s[0] + .55, s[1] - .4, s[1] + 1] },
+  { id: 'spa', A: 'herbs', B: 'oil', t: 11, c: { wall: 0xe9dcc8, trim: 0x4f8f86, floor: [0xe8dfcf, 0xdccfb8], top: 0xffffff }, tint: [0x9b7be0, 0xf07a9c, 0x57c08a], spots: [...row_(XS, -11.4, 0, 'lie'), [1.6, -16.2, N_ / 2, 'soak'], [5.2, -16.2, -N_ / 2, 'soak'], [3.4, -18, 0, 'soak'], [3.4, -14.4, N_, 'soak']], sol: (s, k) => k < 4 ? [s[0] - .5, s[0] + .5, s[1] - 1.1, s[1] + 1.1] : [.6, 6.2, -19, -13.4] },
+  { id: 'theatre', A: 'paper', B: 'program', t: 13, c: { wall: 0x6e1c2c, trim: 0xb98a2e, floor: [0x7a2e36, 0x702830], top: 0xf6e3b4 }, tint: [0xf0b52e, 0xc8303a, 0x3f86d6], spots: [...row_([1, 4, -2, 7], -10.6, N_, 'sit'), ...row_([1, 4, -2, 7], -13, N_, 'sit')], sol: s => [s[0] - .4, s[0] + .4, s[1] - .3, s[1] + .5], show: [[1.2, -17.6, .3, 'dance'], [4.2, -17.6, -.3, 'lift']], block: [-3.6, 9, -20.9, -16] },
+  { id: 'cinema', A: 'corn', B: 'popcorn', t: 13, c: { wall: 0x23233a, trim: 0x8a3ad0, floor: [0x35314f, 0x2f2b47], top: 0xf2ecff }, tint: [0xfff0b8, 0xd98a34, 0xffa726], spots: [...row_([1, 4, -2, 7], -11.4, N_, 'sit'), ...row_([1, 4, -2, 7], -14.4, N_, 'sit')], sol: s => [s[0] - .5, s[0] + .5, s[1] - .3, s[1] + .6], block: [-3.4, 8.8, -21, -19.6] },
+  { id: 'golf', A: 'balls', B: 'bucket', t: 9, out: 1, c: { wall: 0xf4efe0, trim: 0x2f7d46, floor: [0xc9955f, 0xbd8850], top: 0xffffff }, tint: [0xffffff, 0xffe14a, 0xff6fa8], spots: [[-.9, 1], [4.1, 1], [-3.4, 1], [6.6, 1], [1.6, 1], [8.6, 1], [.4, 0], [5.4, 0]].map(([x, f]) => [x, f ? -10.4 : -13.2, N_, 'golf']) },
+  { id: 'baseball', A: 'sausage', B: 'hotdog', t: 9, out: 1, c: { wall: 0xf4efe0, trim: 0x2a4f9c, floor: [0xb8764a, 0xad6d42], top: 0xffffff }, tint: [0xc8442e, 0xffc52e, 0x5fae4a], spots: [[3.4, -10.4, N_, 'bat'], [3.4, -14.6, 0, 'catch'], [7.4, -14.6, -.8, 'catch'], [-.6, -14.6, .8, 'catch'], [3.4, -18.4, 0, 'catch'], [7.6, -18.8, -.5, 'catch'], [-.9, -18.8, .5, 'catch'], [-2.6, -11, .9, 'bat']] },
+  { id: 'tennis', A: 'string', B: 'racket', t: 9, out: 1, c: { wall: 0xf4efe0, trim: 0x2f7f9c, floor: [0xc58a55, 0xbb7f4b], top: 0xffffff }, tint: [0xe8503a, 0x3f86d6, 0xffc53d], spots: [[-.6, -11, N_, 'racket'], [-.6, -18.4, 0, 'racket'], [6, -11, N_, 'racket'], [6, -18.4, 0, 'racket'], [-2.6, -12.4, N_, 'racket'], [-2.6, -17, 0, 'racket'], [8, -12.4, N_, 'racket'], [8, -17, 0, 'racket']] },
+  { id: 'basket', A: 'rubber', B: 'bball', t: 9, out: 1, c: { wall: 0xf4efe0, trim: 0xe0702a, floor: [0x8a5a3a, 0x7f5234], top: 0xffffff }, tint: [0xe8772e, 0x3f6fd6, 0xffc53d], spots: [[-1.4, -13.2, -N_ / 2, 'jump'], [7.2, -13.2, N_ / 2, 'jump'], [-.4, -16.6, -N_ / 2, 'jump'], [6.2, -16.6, N_ / 2, 'jump'], [1.6, -11.2, -1, 'jump'], [4.4, -11.2, 1, 'jump'], [1.6, -18.6, -2, 'jump'], [4.4, -18.6, 2, 'jump']] },
+  { id: 'soccer', A: 'fabric', B: 'jersey', t: 10, out: 1, c: { wall: 0xf4efe0, trim: 0x2f9c4a, floor: [0xb98050, 0xa87043], top: 0xffffff }, tint: [0xd8302e, 0x2f6fd6, 0xffd23f], spots: [[.4, -13, 1.5, 'kick'], [5.8, -13, -1.5, 'kick'], [.4, -17.4, 1.5, 'kick'], [5.8, -17.4, -1.5, 'kick'], [-2.7, -15, N_ / 2, 'catch'], [8.9, -15, -N_ / 2, 'catch'], [3.1, -11, 0, 'kick'], [3.1, -19.2, N_, 'kick']] },
+  { id: 'pool', A: 'milk', B: 'gelato', t: 11, out: 1, c: { wall: 0xffffff, trim: 0x2f9ccf, floor: [0xeae0cc, 0xdfd2b8], top: 0xffffff }, tint: [0xfff2cc, 0xf7809f, 0x9fd68a], spots: [[-1.2, -15.2, N_ / 2, 'swim'], ...row_([-2.6], -10.2, 0, 'lie'), [5, -17.4, -N_ / 2, 'swim'], ...row_([.2], -10.2, 0, 'lie'), [2, -14.2, N_ / 2, 'swim'], ...row_([3, 5.8], -10.2, 0, 'lie'), [6.4, -15.4, -N_ / 2, 'swim']], sol: s => s[3] === 'lie' ? [s[0] - .5, s[0] + .5, s[1] - 1.1, s[1] + 1.1] : null, block: [-3.6, 8.6, -19.4, -12.6] },
+  { id: 'park', A: 'sugar', B: 'floss', t: 11, out: 1, c: { wall: 0xe9dcc0, trim: 0x5a8f3c, floor: [0xd9bd8e, 0xcfb180], top: 0xffffff }, tint: [0xff9ec4, 0x8fd0ff, 0xffe27a], spots: [[-1.8, -10.6, 0, 'sit'], [7.4, -10.6, 0, 'sit'], [1.2, -10.4, .4, 'picnic'], [3, -10.4, -.4, 'picnic'], [-2.6, -15.4, N_ / 2, 'sit'], [8.6, -15.4, -N_ / 2, 'sit'], [1.2, -19, .4, 'dance'], [4.6, -19, -.4, 'dance']], sol: s => s[3] === 'sit' ? [s[0] - .8, s[0] + .8, s[1] - .5, s[1] + .4] : null, block: [.4, 5.6, -17.2, -12.8] },
+  { id: 'disco', A: 'tubes', B: 'glow', t: 11, c: { wall: 0x2a1a4a, trim: 0xe03aa8, floor: [0x3a2a5c, 0x332452], top: 0xf6e6ff }, tint: [0x4affc0, 0xff5fc8, 0xffe14a], spots: [[1, -13], [5, -13], [-1, -15.4], [7, -15.4], [3, -11.8], [3, -16.4], [-1, -11.8], [7, -11.8]].map(([x, z], k) => [x, z, k % 2 ? -.5 : .5, 'dance']), show: [[3, -20, 0, 'lift']], block: [.6, 5.4, -20.9, -18.3] },
+  { id: 'club', A: 'cheese', B: 'board', t: 12, c: { wall: 0x16283a, trim: 0xc9a13a, floor: [0x24323f, 0x1e2b37], top: 0xf1e6cc }, tint: [0xffc94a, 0xb24a6a, 0x6fae5a], spots: [[-2.6, -11.2, .5, 'sit'], [8, -11.2, -.5, 'sit'], [1.6, -14.6, .3, 'dance'], [4, -14.6, -.3, 'dance'], [-2.6, -15.4, N_ / 2, 'sit'], [8.4, -15.4, -N_ / 2, 'sit'], [2.8, -12.4, 0, 'dance'], [2.8, -16.8, 0, 'dance']], sol: s => s[3] === 'sit' ? [s[0] - .8, s[0] + .8, s[1] - .7, s[1] + .6] : null, show: [[2, -20, 0, 'lift'], [3.8, -20, 0, 'dance']], block: [-1, 6.8, -20.9, -18.6] },
+  { id: 'arcade', A: 'fluff', B: 'plush', t: 9, c: { wall: 0x1c2f5c, trim: 0x38c6e0, floor: [0x2c3a6a, 0x263260], top: 0xe8fbff }, tint: [0xb98050, 0xf59ac0, 0x6fd06a], spots: [...row_(XS, -10.8, N_, 'press'), ...row_(XS, -15.8, N_, 'press')], sol: s => [s[0] - .6, s[0] + .6, s[1] - 1.5, s[1] - .5] },
+  { id: 'casino', A: 'clay', B: 'chips', t: 11, c: { wall: 0x5a1420, trim: 0xd9a52e, floor: [0x7a1f2c, 0x701a26], top: 0xffe9b0 }, tint: [0xd8302e, 0x2f5fc8, 0xffc53d], spots: [[-.4, -10.9, N_, 'press'], [6, -10.9, N_, 'press'], [-2.4, -12.9, N_ / 2, 'press'], [8, -12.9, -N_ / 2, 'press'], [1.6, -12.9, -N_ / 2, 'press'], [4, -12.9, N_ / 2, 'press'], [-.4, -17.8, N_, 'press'], [6, -17.8, N_, 'press']], show: [[-.4, -14.9, 0, 'lift'], [6, -14.9, 0, 'lift']], block: [-1.6, .8, -14.1, -11.7], block2: [4.8, 7.2, -14.1, -11.7] },
+];
+const PI0 = 2, placeI = id => PI0 + PLACES.findIndex(p => p.id === id); // place number in SHOPS
+const AREA = { x0: -4.3, x1: 11.4, z0: -21, z1: -8.3, gx0: 9.3, gx1: 11.4 }; // the part behind the counter, and the way in
+for (const p of PLACES) SHOPS.push({ id: p.id, place: p, v: 1, open: 0, recipes: [[p.id + 1, 1], [p.id + 2, 1.7], [p.id + 3, 2.6]], recipeCost: [55, 150],
+  st: [{ id: 'store', src: 1, out: p.A, t: 1, x: -1, z: -5.6, w: 2.6, d: 1.1, role: 'storer' }, { id: 'prep', in: [p.A], out: p.B, rs: 1, t: 1, x: 4.4, z: -5.7, w: 2.6, d: 1.1, role: 'maker' }],
+  hires: [['cashier', 14], ['storer', 18], ['maker', 30], ['carrier', 28], ['manager', 60]] });
 /* Every station has its own upgrade list. Costs are multiples of the shop's base value. */
 SHOPS.forEach((s, i) => {
-  s.i = i; s.X = [0, 31][i]; s.final = s.st[s.st.length - 1].out; const n = s.st.length, v = s.v, H = Object.fromEntries(s.hires), pads = s.pads = {};
+  s.i = i; s.X = [0, 31][i] ?? P0; s.final = s.st[s.st.length - 1].out; const n = s.st.length, v = s.v, H = Object.fromEntries(s.hires), pads = s.pads = {};
   s.st.forEach(a => { a.sx ??= a.x; a.sz ??= a.z + a.d / 2 + .6; a.wx ??= a.x; a.wz ??= a.z - 1.15; a.wr ??= 0; });
   const it = (id, type, key, cost, lvl, at) => ({ id, type, key, lvl, at, cost: Math.max(1, Math.round(cost)) * v });
   const side = a => a.x > 8.5 && a.z > -3, hasSide = s.st.some(side);
@@ -41,11 +69,12 @@ SHOPS.forEach((s, i) => {
     pads[a.id] = { id: a.id, x: pos[0], z: pos[1], list: [it('h:' + a.role, 'hire', a.role, H[a.role], 0, a.id), it(`dep:${a.id}:1`, 'dep', 'dep', D[0], 1, a.id), it(`spd:${a.id}:1`, 'spd', 'spd', S[0], 1, a.id), it(`dep:${a.id}:2`, 'dep', 'dep', D[1], 2, a.id), it(`spd:${a.id}:2`, 'spd', 'spd', S[1], 2, a.id), it('bot:' + a.id, 'bot', 'bot', 270 / n, 0, a.id), it(`dep:${a.id}:3`, 'dep', 'dep', D[2], 3, a.id), it(`spd:${a.id}:3`, 'spd', 'spd', S[2], 3, a.id)] };
   }
   const up = (k, l, c) => it(`u:${k}:${l}`, 'up', k, c, l), srt = l => l.sort((a, b) => a.cost - b.cost);
-  pads.line = { id: 'line', x: -.7, z: -.9, list: [it('h:carrier', 'hire', 'carrier', H.carrier, 0), ...(i ? [] : [up('mac', 1, 40), up('mac', 2, 100), up('mac', 3, 210)])] };
+  const car = (l, c) => it('car:' + l, 'car', 'car', c, l), P = s.place;
+  pads.line = { id: 'line', x: -.7, z: -.9, list: [it('h:carrier', 'hire', 'carrier', H.carrier, 0), ...(i ? [car(2, 55), car(3, 130)] : [up('mac', 1, 40), car(2, 55), up('mac', 2, 100), car(3, 130), up('mac', 3, 210)])] };
   pads.register = { id: 'register', x: -.6, z: 3.5, list: [it('h:cashier', 'hire', 'cashier', H.cashier, 0), it('h:manager', 'hire', 'manager', H.manager, 0), it('reg:1', 'reg', 'reg', 24, 1), it('reg:2', 'reg', 'reg', 60, 2), it('bot:register', 'bot', 'bot', 90, 0, 'register'), it('reg:3', 'reg', 'reg', 120, 3)] };
   pads.counter = { id: 'counter', x: 3.6, z: -.9, list: srt([...s.recipes.slice(1).map(([r], k) => it('r:' + r, 'rec', r, s.recipeCost[k])), up('pri', 1, 45), up('pri', 2, 120), up('pri', 3, 280), it('dep:counter:1', 'dep', 'dep', 12, 1, 'counter'), it('dep:counter:2', 'dep', 'dep', 35, 2, 'counter'), it('dep:counter:3', 'dep', 'dep', 75, 3, 'counter')]) };
-  pads.front = { id: 'front', x: -2.9, z: 6.1, list: i ? [up('cli', 1, 36), up('cli', 2, 100), up('cli', 3, 220)] : [up('cli', 1, 36), up('exp', 1, 60), up('cli', 2, 100), up('exp', 2, 160), up('cli', 3, 220), up('exp', 3, 340)] };
-  for (const k in pads) pads[k].list.forEach(p => { p.pad = k; if (p.key === 'exp') p.req = 'u:mac:1'; });
+  pads.front = { id: 'front', x: -2.9, z: 6.1, list: P ? [up('cli', 1, 36), up('pl', 1, 48), up('cli', 2, 100), up('pl', 2, 130), up('cli', 3, 220), up('pl', 3, 280)] : i ? [up('cli', 1, 36), up('cli', 2, 100), up('cli', 3, 220)] : [up('cli', 1, 36), up('exp', 1, 60), up('cli', 2, 100), up('exp', 2, 160), up('cli', 3, 220), up('exp', 3, 340)] };
+  for (const k in pads) pads[k].list.forEach(p => { p.pad = k; p.si = i; if (p.key === 'exp') p.req = 'u:mac:1'; });
   /* recommended order, used by the goal bar: the staff in the original order, then whatever is cheapest */
   const seq = s.seq = s.hires.map(([r]) => Object.values(pads).flatMap(q => q.list).find(p => p.id === 'h:' + r)), done = new Set(seq.map(p => p.id));
   for (;;) { const c = Object.values(pads).map(q => q.list.find(p => !done.has(p.id))).filter(p => p && (!p.req || done.has(p.req))); if (!c.length) break; c.sort((a, b) => a.cost - b.cost); seq.push(c[0]); done.add(c[0].id); }
@@ -73,6 +102,9 @@ const nice = n => { if (n < 100) return Math.round(n / 5) * 5; const p = Math.po
 
 const L = {
 it: {
+  up3: { place: 'Costruisci: {0}', car: 'Trasportatore {0}', pl: 'Più posti' }, needPlace: 'Prima costruisci: {0}', places: 'Attrazioni', placesT: 'Le tue attrazioni', placesN: '{0} su {1} aperte', secret: 'Sorpresa', secretD: 'Scopri cosa arriva quando apri quella prima.', secretN: 'Ogni giocatore riceve le 15 attrazioni in un ordine diverso.', manage: 'Gestisci', back: 'Tutte le attrazioni', nowOpen: 'Aperta',
+  exCar: 'Trasportatori che spostano i prodotti qui: {0} → {1}. Lavorano insieme, anche accanto al nastro.', exPl: 'Più ospiti possono divertirsi insieme: {0} → {1} posti. Ognuno paga altri {2}.', allPlaces: 'Tutte le 15 attrazioni sono aperte!',
+
   title: 'Food Empire', sub: 'Idle Tycoon', play: 'Inizia', cont: 'Continua',
   story: 'Hai un piccolo ristorante di sushi in Via dei Sapori e nessun dipendente. Pesca, taglia, servi, incassa. Poi allarga l\'edificio: bar, reception e un hotel a cinque stelle.',
   how: 'Trascina il dito o usa WASD per muoverti. Tocca una postazione per andarci. Fermati vicino per lavorare.',
@@ -116,6 +148,9 @@ it: {
   noGL: 'Questo browser non riesce a mostrare la grafica 3D. Prova con Chrome, Safari o Edge aggiornati.',
 },
 en: {
+  up3: { place: 'Build: {0}', car: 'Transporter {0}', pl: 'More places' }, needPlace: 'First build: {0}', places: 'Attractions', placesT: 'Your attractions', placesN: '{0} of {1} open', secret: 'Surprise', secretD: 'You find out what it is when you open the one before.', secretN: 'Every player gets the 15 attractions in a different order.', manage: 'Manage', back: 'All attractions', nowOpen: 'Open',
+  exCar: 'Transporters moving products here: {0} → {1}. They work together, also next to the conveyor.', exPl: 'More guests can enjoy it together: {0} → {1} places. Each one pays {2} extra.', allPlaces: 'All 15 attractions are open!',
+
   title: 'Food Empire', sub: 'Idle Tycoon', play: 'Start', cont: 'Continue',
   story: 'You own a tiny sushi place on Via dei Sapori, and you have no staff. Fish, slice, serve, get paid. Then grow the building: a bar, a reception and a five-star hotel.',
   how: 'Drag your finger or use WASD to move. Tap a station to walk there. Stop next to it to work.',
@@ -158,4 +193,27 @@ en: {
   rush: 'Rush hour', winT: 'Five stars!', winB: 'From a sushi counter to a grand hotel: you reached five stars. You have taken {0} in total. Keep playing as long as you like.',
   noGL: 'This browser cannot show the 3D graphics. Try an up-to-date Chrome, Safari or Edge.',
 }};
-if (typeof module !== 'undefined') Object.assign(globalThis, { VERSION, RUSH_EVERY, RUSH_LEN, MILESTONES, MILE_PAY, SKILLS, SHOPS, REG, COUNTER, BIN, HALL, SEC, hallEnd, SEAT, FH, REC, DESK, LIFT, ROOMS, ROOM, PIECES, LOBBY, PIECE_COST, LOBBY_COST, LOBBY_STAR, STARS, STAR_MULT, NIGHT, HCOST, room$, priceLevel, priceFactor, nice, L });
+const PLACE_TXT = {
+  gym: { it: ["Palestra", "proteine", "frullati", "Vaniglia", "Frutti rossi", "Cioccolato", "Tapis roulant e pesi, con frullati al banco."], en: ["Gym", "powder", "shakes", "Vanilla shake", "Berry shake", "Chocolate shake", "Treadmills and weights, with shakes at the counter."] },
+  spa: { it: ["Spa", "erbe", "oli", "Lavanda", "Rosa", "Menta", "Massaggi e una grande vasca calda."], en: ["Spa", "herbs", "oils", "Lavender oil", "Rose oil", "Mint oil", "Massage beds and a big hot tub."] },
+  theatre: { it: ["Teatro", "carta", "programmi", "Commedia", "Opera", "Musical", "Un palco vero con attori e poltrone rosse."], en: ["Theatre", "paper", "programmes", "Comedy", "Opera", "Musical", "A real stage with actors and red seats."] },
+  cinema: { it: ["Cinema", "mais", "popcorn", "Salati", "Caramello", "Formaggio", "Grande schermo, poltrone e popcorn."], en: ["Cinema", "corn", "popcorn", "Salted popcorn", "Caramel popcorn", "Cheese popcorn", "A big screen, soft seats and popcorn."] },
+  golf: { it: ["Campo da golf", "palline", "cestini", "Classico", "Giallo", "Rosa", "Prato, buche con bandiera e sabbia."], en: ["Golf course", "golf balls", "buckets", "Classic bucket", "Yellow bucket", "Pink bucket", "Greens, flags and sand."] },
+  baseball: { it: ["Campo da baseball", "salsicce", "hot dog", "Classico", "Senape", "Speciale", "Il diamante con battitori e hot dog."], en: ["Baseball field", "sausages", "hot dogs", "Classic hot dog", "Mustard hot dog", "Special hot dog", "A diamond with batters and hot dogs."] },
+  tennis: { it: ["Campi da tennis", "corde", "racchette", "Rossa", "Blu", "Oro", "Due campi con rete e racchette."], en: ["Tennis courts", "strings", "rackets", "Red racket", "Blue racket", "Gold racket", "Two courts with nets and rackets."] },
+  basket: { it: ["Campo da basket", "gomma", "palloni", "Arancione", "Blu", "Oro", "Canestri veri e palloni sempre in volo."], en: ["Basketball court", "rubber", "basketballs", "Orange ball", "Blue ball", "Gold ball", "Real hoops and balls always in the air."] },
+  soccer: { it: ["Campo da calcio", "stoffa", "maglie", "Rossa", "Blu", "Gialla", "Prato, due porte e le maglie delle squadre."], en: ["Soccer field", "fabric", "jerseys", "Red jersey", "Blue jersey", "Yellow jersey", "Grass, two goals and team jerseys."] },
+  pool: { it: ["Piscina all'aperto", "latte", "gelati", "Vaniglia", "Fragola", "Pistacchio", "Una vasca grande, lettini e gelati."], en: ["Outdoor pool", "milk", "ice creams", "Vanilla ice cream", "Strawberry ice cream", "Pistachio ice cream", "A large pool, sunbeds and ice cream."] },
+  park: { it: ["Parco", "zucchero", "zucchero filato", "Rosa", "Azzurro", "Giallo", "Alberi, laghetto, panchine e zucchero filato."], en: ["Park", "sugar", "candy floss", "Pink floss", "Blue floss", "Yellow floss", "Trees, a pond, benches and candy floss."] },
+  disco: { it: ["Discoteca", "tubi luminosi", "braccialetti", "Verde", "Rosa", "Giallo", "Pista che si accende e sfera a specchi."], en: ["Disco", "light tubes", "glow rings", "Green glow ring", "Pink glow ring", "Yellow glow ring", "A dance floor that lights up and a mirror ball."] },
+  club: { it: ["Club", "formaggio", "taglieri", "Formaggi", "Salumi", "Vegetariano", "Divani, musica dal vivo e taglieri."], en: ["Club", "cheese", "snack boards", "Cheese board", "Meat board", "Veggie board", "Sofas, live music and snack boards."] },
+  arcade: { it: ["Sala giochi", "imbottitura", "peluche", "Orsetto", "Coniglio", "Drago", "Cabinati e peluche in premio."], en: ["Gaming hall", "stuffing", "plush toys", "Teddy bear", "Bunny", "Dragon", "Arcade machines and plush prizes."] },
+  casino: { it: ["Casinò", "argilla", "fiches", "Rosse", "Blu", "Oro", "Tavoli verdi, luci e fiches. Solo per i tuoi ospiti: tu non scommetti mai."], en: ["Casino", "clay", "chips", "Red chips", "Blue chips", "Gold chips", "Green tables, lights and chips. Only for your guests: you never bet."] },
+};
+for (const lg of ['it', 'en']) { const l = L[lg]; l.pd = {}; for (const p of PLACES) { const [n, a, b, r1, r2, r3, d] = PLACE_TXT[p.id][lg]; l.shop[p.id] = n; l.item[p.A] = a; l.item[p.B] = b; [r1, r2, r3].forEach((t, k) => l.rec[p.id + (k + 1)] = t); l.pd[p.id] = d; } }
+Object.assign(L.it.st, { store: 'Magazzino', prep: 'Preparazione' }); Object.assign(L.en.st, { store: 'Storeroom', prep: 'Preparation' });
+Object.assign(L.it.role, { storer: 'Magazziniere', maker: 'Preparatore' }); Object.assign(L.en.role, { storer: 'Storekeeper', maker: 'Maker', carrier: 'Transporter' }); L.en.barRole.carrier = 'Transporter'; L.it.barRole.carrier = 'Trasportatore';
+Object.assign(L.it.ex, { mac1: 'Un nastro porta i prodotti a tutte le postazioni, fino alla cassa e ai tavoli. Trasportatori e personale restano. Serve anche per la sala con tavoli.' }); Object.assign(L.en.ex, { mac1: 'A belt takes products to all stations, up to the till and the tables. Transporters and staff stay. You also need it for the dining room.' });
+Object.assign(L.it, { news: 'Novità della 3.0', newsL: ['15 nuove attrazioni sulla tua via: palestra, spa, teatro, cinema, campi sportivi, piscina, parco, discoteca, casinò e altro.', 'Ogni giocatore le riceve in un ordine diverso. La prima si sblocca quando apri l\'hotel.', 'Fino a 3 trasportatori in ogni locale.', 'I tuoi progressi sono tutti al loro posto.'] });
+Object.assign(L.en, { news: 'New in 3.0', newsL: ['15 new attractions on your street: gym, spa, theatre, cinema, sports fields, pool, park, disco, casino and more.', 'Every player gets them in a different order. The first one unlocks when your hotel opens.', 'Up to 3 transporters in every shop.', 'All your progress is still here.'] });
+if (typeof module !== 'undefined') Object.assign(globalThis, { VERSION, RUSH_EVERY, RUSH_LEN, MILESTONES, MILE_PAY, SKILLS, SHOPS, PLACES, PI0, placeI, P0, PW, PLACE_V, PLACE_COST, AREA, REG, COUNTER, BIN, HALL, SEC, hallEnd, SEAT, FH, REC, DESK, LIFT, ROOMS, ROOM, PIECES, LOBBY, PIECE_COST, LOBBY_COST, LOBBY_STAR, STARS, STAR_MULT, NIGHT, HCOST, room$, priceLevel, priceFactor, nice, L });
