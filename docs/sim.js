@@ -9,24 +9,24 @@ const Sim = (() => {
   const kindCount = (o, k) => { let n = 0; for (const i in o) if (kind(i) === k) n += o[i]; return n; };
 
   /* ---------- state ---------- */
-  const freshShop = (d, i) => ({ open: i === 0, bought: {}, st: Object.fromEntries(d.st.map(s => [s.id, { in: {}, out: {}, soak: [], belt: [], p: 0, plots: s.field ? Array(6).fill(-1) : undefined }])), counter: {}, till: 0, sold: {}, rev: {}, count: 0, earned: 0, miss: 0, queue: [], tables: [], held: [] });
+  const freshShop = (d, i) => ({ open: i === 0, bought: {}, st: Object.fromEntries(d.st.map(s => [s.id, { in: {}, out: {}, soak: [], belt: [], p: 0, plots: s.field ? Array(6).fill(-1) : undefined }])), counter: {}, till: 0, sold: {}, rev: {}, count: 0, earned: 0, miss: 0, queue: [], tables: [], held: [], deco: {} });
   const shuffle = a => { for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
   /* The order of the places belongs to this game. It gives every place its plot, its prices and its earnings. */
   function applyOrder() { G.S.park.order.forEach((id, k) => { const d = SHOPS[placeI(id)]; d.slot = k; d.X = P0 + PW * k; d.v = PLACE_V(k); }); }
   const placeAt = k => (G.S.park.order[k] ? placeI(G.S.park.order[k]) : -1), placesOpen = () => { let n = 0; while (n < PLACES.length && G.S.shops[placeAt(n)].open) n++; return n; };
-  const fresh = () => ({ v: 3, money: 0, earned: 0, f: 0, hotel: { rec: false, floors: 0, b: {}, rooms: Array.from({ length: ROOMS }, () => null), count: 0, earned: 0, star: 0 }, park: { order: shuffle(PLACES.map(p => p.id)) }, skills: { move: 0, carry: 0, hand: 0, reach: 0, dbl: 0, tips: 0 }, shops: SHOPS.map(freshShop), hands: [], x: -2, z: 1.8, cur: 0, rushT: 0, time: 0, won: false, last: Date.now(), opts: { lang: null, view: 'std', follow: true, music: true, sfx: true }, started: false });
+  const fresh = () => ({ v: 3, money: 0, earned: 0, rate: 0, pr: 0, f: 0, hotel: { rec: false, floors: 0, b: {}, rooms: Array.from({ length: ROOMS }, () => null), count: 0, earned: 0, star: 0 }, park: { order: shuffle(PLACES.map(p => p.id)) }, skills: { move: 0, carry: 0, hand: 0, reach: 0, dbl: 0, tips: 0 }, shops: SHOPS.map(freshShop), hands: [], x: -2, z: 1.8, cur: 0, rushT: 0, time: 0, won: false, last: Date.now(), opts: { lang: null, view: 'std', follow: true, music: true, sfx: true }, started: false });
   /* Old saves keep working: anything missing is filled from a fresh game, anything unknown is dropped. */
   function load(raw) {
     const f = fresh(), num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
     if (raw && typeof raw === 'object') {
       if ((raw.v || 1) < 2) raw = upgrade(raw); if (raw.v < 3) raw = upgrade3(raw);
-      for (const k of ['money', 'earned', 'x', 'z', 'f', 'rushT', 'time', 'last']) f[k] = num(raw[k], f[k]);
+      for (const k of ['money', 'earned', 'x', 'z', 'f', 'rushT', 'time', 'last', 'rate', 'pr']) f[k] = num(raw[k], f[k]);
       f.won = !!raw.won; f.started = !!raw.started; Object.assign(f.opts, raw.opts);
       for (const k in f.skills) f.skills[k] = Math.max(0, Math.min(4, num(raw.skills?.[k], 0)));
       f.shops.forEach((s, i) => {
         const r = raw.shops?.[i]; if (!r) return;
         s.open = i === 0 || !!r.open; if (i && r.id !== SHOPS[i].id) { s.open = false; return; }
-        for (const k of ['till', 'count', 'earned', 'miss']) s[k] = num(r[k], 0);
+        for (const k of ['till', 'count', 'earned', 'miss']) s[k] = num(r[k], 0); for (const k in DECO) { const q = r.deco?.[k]; if (Number.isInteger(q) && q > 0 && q < DECO[k].length) s.deco[k] = q; }
         for (const k of ['bought', 'counter', 'sold', 'rev']) s[k] = { ...r[k] };
         for (const k in s.st) if (r.st?.[k]) { const q = r.st[k], plots = s.st[k].plots; s.st[k] = { in: { ...q.in }, out: { ...q.out }, soak: q.soak || [], belt: q.belt || [], p: num(q.p, 0), plots: plots && (q.plots || plots) }; }
         s.queue = r.queue || []; s.tables = r.tables || []; s.held = r.held || [];
@@ -36,7 +36,7 @@ const Sim = (() => {
       f.hands = (raw.hands || []).filter(x => typeof x === 'string');
       const h = raw.hotel; if (h) { const o = f.hotel; o.rec = !!h.rec; o.floors = Math.max(0, Math.min(2, num(h.floors, 0))); o.b = { ...h.b }; o.count = num(h.count, 0); o.earned = num(h.earned, 0); o.star = num(h.star, 0); o.rooms = o.rooms.map((_, k) => { const q = h.rooms?.[k]; return q && { lv: Object.fromEntries(PIECES.map(p => [p, Math.max(0, Math.min(3, num(q.lv?.[p], 0)))])), dirty: !!q.dirty }; }); }
     }
-    f.shops.forEach((s, i) => s.id = SHOPS[i].id); G.S = f; applyOrder(); Object.assign(G, { path: null, target: null, trip: null, hop: null, lift: 0, guests: [], hk: [], inc: [], act: null }); if (f.f > f.hotel.floors) f.f = 0; buildGrid();
+    f.shops.forEach((s, i) => s.id = SHOPS[i].id); G.S = f; applyOrder(); Object.assign(G, { path: null, target: null, trip: null, hop: null, lift: 0, guests: [], hk: [], inc: [], t0: f.time, rt: 0, act: null }); if (f.f > f.hotel.floors) f.f = 0; buildGrid();
     G.ctx = SHOPS.map(() => ({ cust: [], carr: [], spawnT: 1, wave: 0, manT: 0, wk: {}, acc: 0 })); f.shops.forEach((s, i) => s.open && openCtx(i)); syncHk();
     use(f.f); if (!free(f.x, f.z)) { const p = nearestFree(f.x, f.z) || [-2, 2]; f.x = p[0]; f.z = p[1]; } use(0); zone(); return f;
   }
@@ -74,7 +74,7 @@ const Sim = (() => {
   }
   function zone() { const S = G.S, z = S.f ? 3 : S.x < 26.2 ? 0 : S.x < 43 ? 1 : S.x < 58.3 ? 2 : 4; G.zone = z; G.vi = z === 4 ? placeAt(Math.max(0, Math.floor((S.x - 58.7) / PW))) : -1; S.cur = z === 1 && S.shops[1].open ? 1 : z === 4 && S.shops[G.vi]?.open ? G.vi : 0; return z; }
   function syncCarriers() {
-    const d = SHOPS[G.S.cur], n = carriers(d.i);
+    const d = SHOPS[G.S.cur], n = carriers(d.i) + (tabs(d.i) ? 1 : 0);
     while (G.carr.length > n) for (const id of G.carr.pop().hands) { const c = consumer(d, kind(id)); if (c) put(d.i, c, id); }
     while (G.carr.length < n) G.carr.push({ id: G.nid++, x: d.X + 1 + G.carr.length * 2, z: -3.4, hands: [], job: null, path: null, t: 0, r: 0, mv: false });
   }
@@ -98,11 +98,18 @@ const Sim = (() => {
   const next = i => SHOPS[i].seq.find(p => !has(i, p.id)) || null;                                  // recommended
   const padNext = (i, k) => SHOPS[i].pads[k].list.find(p => !has(i, p.id)) || null;                  // on one pad
   const locked = (i, p) => !!p.req && !has(i, p.req);
-  const infl = () => priceFactor(priceLevel(G.S.earned)), cost = p => nice(p.cost * (SHOPS[p.si].place ? SHOPS[p.si].v : 1) * infl());
+  const infl = () => priceFactor(priceLevel(G.S.earned)), wave = (base, min) => nice(Math.max(base * infl(), G.S.pr * min)); // never under the old price, and never under so many minutes of income
+  const shopSum = SHOPS.map(d => d.seq.reduce((a, p) => a + p.cost, 0)), cost = p => wave(p.cost * (SHOPS[p.si].place ? SHOPS[p.si].v : 1), SHOP_MIN * p.cost / shopSum[p.si]);
+  const isBuild = id => /^(bar|rec|fl|v:)/.test(id), hotelSum = Object.keys(HCOST).filter(k => !isBuild(k)).reduce((a, k) => a + HCOST[k], 0) + LOBBY_COST.reduce((a, c) => a + c, 0) + PIECE_COST.flat().reduce((a, c) => a + c, 0) * ROOMS + Array.from({ length: ROOMS }, (_, k) => room$(k)).reduce((a, c) => a + c, 0);
+  /* Income per minute, averaged over two minutes and smoothed, so a rush hour or one big till does not shake the prices. */
+  function rating(dt) {
+    G.rt += dt; if (G.rt < 1) return; const d = G.rt; G.rt = 0; const S = G.S, t = S.time; while (G.inc.length && G.inc[0][0] < t - 120) G.inc.shift(); const w = Math.min(120, t - G.t0); if (w < 40) return;
+    const avg = G.inc.reduce((a, x) => a + x[1], 0) / w * 60; S.rate = S.rate ? S.rate + (avg - S.rate) * (1 - Math.exp(-d / 60)) : avg; if (Math.abs(S.rate - S.pr) > S.pr * .07) S.pr = S.rate;
+  }
   const starUp = () => 1 + .08 * G.S.hotel.star; // a famous hotel fills the restaurant and the bar too
   function earn(v, shop) { const S = G.S; S.money += v; if (shop !== false) { S.earned += v; G.inc.push([S.time, v]); } }
-  const income = () => { const t = G.S.time; while (G.inc.length && G.inc[0][0] < t - 60) G.inc.shift(); return G.inc.reduce((a, x) => a + x[1], 0); };
-  const interval = i => 5 * Math.pow(.76, lvl(i, 'cli')), crowd = i => 1 + .45 * (belt(i) ? lvl(i, 'exp') : 0), perMin = (i, dc = 0) => 60 / (5 * Math.pow(.76, lvl(i, 'cli') + dc)) * crowd(i) * starUp();
+  const income = () => { const t = G.S.time; return G.inc.reduce((a, x) => a + (x[0] >= t - 60 ? x[1] : 0), 0); };
+  const interval = i => 5 * Math.pow(.76, lvl(i, 'cli')), tabs = i => (SHOPS[i].tables && has(i, 'h:carrier') ? SHOPS[i].tables.length * 2 : 0), crowd = i => (tabs(i) ? 1.35 : 1) + .45 * (belt(i) ? lvl(i, 'exp') : 0), perMin = (i, dc = 0) => 60 / (5 * Math.pow(.76, lvl(i, 'cli') + dc)) * crowd(i) * starUp();
   const rush = () => G.S.rushT >= RUSH_EVERY;
   const cCap = () => 5;
   /* ---------- floor, walls and walking ---------- */
@@ -119,7 +126,7 @@ const Sim = (() => {
   function floorPlan(f) {
     const r = [[50.6, 57.2, -7.4, 7.4], [29.6, 51, -1.3, 1.3]], o = [[53.9, 56.1, -7.6, -6.2]]; G.S.hotel.rooms.forEach((q, k) => { const m = ROOM(k); if (!q || m.f !== f) return; const { cx, cz } = m; r.push([cx - 3.35, cx + 3.35, cz - 2.95, cz + 2.95], [cx + 1.75, cx + 3.05, m.row ? 1 : -2, m.row ? 2 : -1]); const S = (x, z, w, d) => o.push([cx + x - w / 2, cx + x + w / 2, cz + z - d / 2, cz + z + d / 2]); S(-1.9, -1.75, 1.6, 2.2); if (q.lv.bath) S(-2.3, 1.9, 1.8, .9); if (q.lv.desk) S(3, -.4, .6, 1.5); }); return [r, o];
   }
-  const solids = () => SHOPS.flatMap((d, i) => (G.S.shops[i].open ? [...d.st, REG, COUNTER, BIN, ...(d.stools ? [{ x: 5.4, z: STZ, w: 4.4, d: .4 }] : [])].map(s => [d.X + s.x - s.w / 2, d.X + s.x + s.w / 2, s.z - s.d / 2, s.z + s.d / 2]) : []));
+  const solids = () => SHOPS.flatMap((d, i) => (G.S.shops[i].open ? [...d.st, REG, COUNTER, BIN, ...(d.stools ? [{ x: 5.4, z: STZ, w: 4.4, d: .4 }] : []), ...(d.tables || []).map(([x, z]) => ({ x, z, w: .9, d: .9 }))].map(s => [d.X + s.x - s.w / 2, d.X + s.x + s.w / 2, s.z - s.d / 2, s.z + s.d / 2]) : []));
   let R = [], O = [];
   /* Floor taken by the conveyor and its robots. */
   const beltSolids = () => SHOPS.flatMap((d, i) => { if (!G.S.shops[i].open || !belt(i)) return []; const X = d.X, o = [[X - 11, X + 11.35, -7.6, -6.5], [X + 10.5, X + 11.35, -7.3, 2.2], [X + 7.9, X + 11.35, 1.4, 2.2]]; if (i === 2) o.push([X - 11.3, X - 10.5, -7, .7]); const e = lvl(i, 'exp'); if (e) { o.push([X + 11.3, X + HALL + SEC * e + .1, -.4, .4]); for (let m = 0; m < e; m++) { const c = X + HALL + SEC * (m + .5); o.push([c - .8, c + .8, .4, 2], [c - .8, c + .8, -2, -.4]); } } return o; });
@@ -310,7 +317,7 @@ const Sim = (() => {
     else if (a === 'f') { const q = h.rooms[x]; o.cost = PIECE_COST[l - 1][PIECES.indexOf(y)]; o.done = !!q && q.lv[y] >= +l; need(!!q, 'needRoom', ROOM(+x).n); if (+l === 2) need(h.star >= 2, 'needStar', 2); if (+l === 3) need(h.star >= 4, 'needStar', 4); }
     else if (a === 'lob') { const k = LOBBY.indexOf(x); o.cost = LOBBY_COST[k]; o.done = !!b[id]; need(h.rec, 'needRec'); if (LOBBY_STAR[k]) need(h.star >= LOBBY_STAR[k], 'needStar', LOBBY_STAR[k]); }
     else { o.cost = HCOST[id]; o.done = !!b[id]; need(h.rec, 'needRec'); }
-    o.cost = nice(o.cost * infl()); o.can = !o.done && !o.need && G.S.money >= o.cost; return o;
+    o.cost = wave(o.cost, isBuild(id) ? BUILD_MIN : HOTEL_MIN * o.cost / hotelSum); o.can = !o.done && !o.need && G.S.money >= o.cost; return o;
   }
   const nextPiece = k => { const q = H().rooms[k]; if (!q) return null; return PIECES.filter(p => q.lv[p] < 3).map(p => offer(`f:${k}:${p}:${q.lv[p] + 1}`)).sort((a, b) => !!a.need - !!b.need || a.cost - b.cost)[0] || null; };
   function buyHotel(id) {
@@ -334,9 +341,9 @@ const Sim = (() => {
   }
   function served(i, c) { // one product reaches a customer, at the till or at a table
     const val = priceOf(i, c.rec) * (rush() ? 1.5 : 1) * (c.vip ? 3 : 1); c.got++; c.acc += val; c.wait = 0; sold(i, c.rec, 1, val);
-    if (c.got < c.qty) return emit('serve', { x: c.x, z: c.z }); if (c.seat != null) { c.st = 'eat'; c.eat = 5; return emit('serve', { x: c.x, z: c.z }); } pay(i, c); if (c.bs != null) { c.st = 'eat'; c.eat = 3.5; }
+    if (c.got < c.qty) return emit('serve', { x: c.x, z: c.z }); if (c.seat != null || c.tb != null) { c.st = 'eat'; c.eat = 5; return emit('serve', { x: c.x, z: c.z }); } pay(i, c); if (c.bs != null) { c.st = 'eat'; c.eat = 3.5; }
   }
-  function pay(i, c) { const s = G.S.shops[i]; let tip = 0; if (Math.random() < (c.seat != null ? .45 : .28)) tip = c.acc * (.1 + Math.random() * .2) * (1 + .5 * G.S.skills.tips); s.till += c.acc + tip; s.earned += tip; emit('sale', { i, v: c.acc, tip, vip: c.vip, x: c.x, z: c.z, table: c.seat != null }); c.st = 'out'; c.k = 0; if (SHOPS[i].place) { const n = spots(i), used = new Set(G.cust.map(q => q.sp)); for (let k = 0; k < n; k++) if (!used.has(k)) { const q = SHOPS[i].place.spots[k]; c.sp = k; c.st = 'go'; c.wp = areaWay(q); break; } } }
+  function pay(i, c) { const s = G.S.shops[i]; let tip = 0; if (Math.random() < (c.seat != null || c.tb != null ? .45 : .28)) tip = c.acc * (.1 + Math.random() * .2) * (1 + .5 * G.S.skills.tips); s.till += c.acc + tip; s.earned += tip; emit('sale', { i, v: c.acc, tip, vip: c.vip, x: c.x, z: c.z, table: c.seat != null || c.tb != null }); c.st = 'out'; c.k = 0; if (SHOPS[i].place) { const n = spots(i), used = new Set(G.cust.map(q => q.sp)); for (let k = 0; k < n; k++) if (!used.has(k)) { const q = SHOPS[i].place.spots[k]; c.sp = k; c.st = 'go'; c.wp = areaWay(q); break; } } }
   const areaWay = q => [[1.6, 5.2], [10.4, 5.2], [10.4, q[1] + .1], [q[0], q[1]]]; // round the counter, through the gate
   function sold(i, r, n, val) {
     const s = G.S.shops[i]; s.sold[r] = (s.sold[r] || 0) + n; s.rev[r] = (s.rev[r] || 0) + val; s.count += n; s.earned += val;
@@ -347,11 +354,11 @@ const Sim = (() => {
     G.spawnT -= dt * (rush() ? 2.6 : 1); if (G.wave > 0) G.spawnT = Math.min(G.spawnT, .45);
     if (G.spawnT <= 0) {
       G.spawnT = interval(i) / crowd(i) / starUp() * (.7 + Math.random() * .6); if (G.wave > 0) G.wave--;
-      const busy = new Set(G.cust.filter(c => c.st !== 'out').map(c => c.seat)), open = Array.from({ length: n }, (_, k) => k).filter(k => !busy.has(k)), taken = new Set(G.cust.filter(c => c.st !== 'out').map(c => c.bs)), full = d.stools ? taken.size - (taken.has(undefined) ? 1 : 0) >= d.stools : q.length >= queueCap(i), e = crowd(i) - 1, sit = open.length && (full || Math.random() < (e + .15) / (1 + e));
-      if (sit || !full) {
+      const busy = new Set(G.cust.filter(c => c.st !== 'out').map(c => c.seat)), open = Array.from({ length: n }, (_, k) => k).filter(k => !busy.has(k)), taken = new Set(G.cust.filter(c => c.st !== 'out').map(c => c.bs)), tbs = tabs(i), tk = new Set(G.cust.filter(c => c.st !== 'out').map(c => c.tb)), ft = Array.from({ length: tbs }, (_, k) => k).filter(k => !tk.has(k)), full = d.stools ? taken.size - (taken.has(undefined) ? 1 : 0) >= d.stools : q.length >= queueCap(i), e = crowd(i) - 1, sit = open.length && (full || Math.random() < (e + .15) / (1 + e));
+      const tab = ft.length && (full || Math.random() < .5); if (sit || tab || !full) {
         const rs = recipes(i), w = rs.map(([r]) => (s.counter[d.final + ':' + r] || s.st[d.st[d.st.length - 1].id].out[d.final + ':' + r] ? 3 : 1)); let k = Math.random() * w.reduce((a, b) => a + b, 0), j = 0; while ((k -= w[j]) > 0 && j < rs.length - 1) j++;
         const vip = s.count >= 10 && Math.random() < .06, dir = Math.random() < .5 ? -1 : 1, c = { id: G.nid++, st: 'q', x: d.X + dir * 13, z: 9 + Math.random() * 2, rec: rs[j][0], qty: s.count < 6 ? 1 : 1 + Math.floor(Math.random() * 2.7), got: 0, acc: 0, vip, look: Math.floor(Math.random() * 16), wait: 0, r: 0, mv: true };
-        if (sit) { c.seat = open[Math.floor(Math.random() * open.length)]; c.st = 'walk'; c.x = d.X + (dir < 0 ? 2 : hallEnd(lvl(i, 'exp')) + 2); c.wp = way(i, c.seat); } else { if (d.stools) for (let b = 0; b < d.stools; b++) if (!taken.has(b)) { c.bs = b; break; } q.push(c); } G.cust.push(c); if (vip) emit('vip');
+        if (sit) { c.seat = open[Math.floor(Math.random() * open.length)]; c.st = 'walk'; c.x = d.X + (dir < 0 ? 2 : hallEnd(lvl(i, 'exp')) + 2); c.wp = way(i, c.seat); } else if (tab) { c.tb = ft[Math.floor(Math.random() * ft.length)]; c.st = 'walk'; const q = TSEAT(d, c.tb); c.wp = [[q.ax, 8.6], [q.ax, q.z], [q.x, q.z]]; } else { if (d.stools) for (let b = 0; b < d.stools; b++) if (!taken.has(b)) { c.bs = b; break; } q.push(c); } G.cust.push(c); if (vip) emit('vip');
       }
     }
     q.forEach((c, k) => {
@@ -359,9 +366,9 @@ const Sim = (() => {
       if (k === 0 && c.here) { c.wait += dt; if (c.wait > 14 && !s.counter[d.final + ':' + c.rec]) { const alt = recipes(i).find(([r]) => s.counter[d.final + ':' + r]); if (alt) { c.rec = alt[0]; c.wait = 0; } } } // tired of waiting: orders something that is ready
     });
     for (const c of G.cust) {
-      if (c.st === 'walk') { if (step(c, d.X + c.wp[0][0], c.wp[0][1], 3.6 * dt)) { c.wp.shift(); if (!c.wp.length) { c.st = 'sit'; c.r = SEAT(c.seat).r; c.mv = false; } } }
-      else if (c.st === 'sit') { c.wait += dt; if (c.wait > 16) { c.wait = 0; const out = s.st[d.st[d.st.length - 1].id].out, alt = recipes(i).find(([r]) => out[d.final + ':' + r]); if (alt && !out[d.final + ':' + c.rec]) c.rec = alt[0]; } }
-      else if (c.st === 'eat') { c.eat -= dt; if (c.eat <= 0 && c.seat == null) { c.st = 'out'; c.k = 0; } else if (c.eat <= 0) { pay(i, c); c.wp = way(i, c.seat).reverse().slice(1).concat([[SEAT(c.seat).ax + (c.id % 2 ? 9 : -9), 10.4]]); } }
+      if (c.st === 'walk') { if (step(c, d.X + c.wp[0][0], c.wp[0][1], 3.6 * dt)) { c.wp.shift(); if (!c.wp.length) { c.st = c.tb != null ? 'tb' : 'sit'; c.r = (c.tb != null ? TSEAT(d, c.tb) : SEAT(c.seat)).r; c.mv = false; } } }
+      else if (c.st === 'sit' || c.st === 'tb') { c.wait += dt; if (c.wait > 16 && !(c.tb != null && G.carr.some(o => o.job && o.job.guest === c))) { c.wait = 0; const out = s.st[d.st[d.st.length - 1].id].out, alt = recipes(i).find(([r]) => out[d.final + ':' + r]); if (alt && !out[d.final + ':' + c.rec]) c.rec = alt[0]; } }
+      else if (c.st === 'eat') { c.eat -= dt; if (c.eat <= 0 && c.tb != null) { pay(i, c); const q = TSEAT(d, c.tb); c.wp = [[q.ax, q.z], [q.ax, 8.8], [q.ax + (c.id % 2 ? 9 : -9), 10.4]]; } else if (c.eat <= 0 && c.seat == null) { c.st = 'out'; c.k = 0; } else if (c.eat <= 0) { pay(i, c); c.wp = way(i, c.seat).reverse().slice(1).concat([[SEAT(c.seat).ax + (c.id % 2 ? 9 : -9), 10.4]]); } }
       else if (c.st === 'go') { if (step(c, d.X + c.wp[0][0], c.wp[0][1], 4.8 * dt)) { c.wp.shift(); if (!c.wp.length) { c.st = 'play'; c.mv = false; c.r = d.place.spots[c.sp][2]; c.nap = d.place.t * (.85 + Math.random() * .3); } } }
       else if (c.st === 'play') { c.nap -= dt; if (c.nap <= 0) { const v = playFee(i) * (rush() ? 1.5 : 1) * (c.vip ? 3 : 1); s.till += v; s.earned += v; emit('sale', { i, v, tip: 0, vip: c.vip, x: c.x, z: c.z, table: true }); const q = d.place.spots[c.sp]; c.sp = undefined; c.st = 'out'; c.wp = [...areaWay(q).slice(0, 3).reverse(), [c.id % 2 ? 11 : -4, 10], [c.id % 2 ? 19 : -13, 10.4]]; } }
       else if (c.st === 'out') { const w = c.wp ? c.wp[0] && [d.X + c.wp[0][0], c.wp[0][1]] : [[d.X + .2, 6], [d.X - 1, 9.6], [d.X - 14, 10]][c.k]; if (!w) c.gone = true; else if (step(c, w[0], w[1], 3.6 * dt)) { if (c.wp) c.wp.shift(); else if (++c.k > 2) c.gone = true; } }
@@ -392,6 +399,11 @@ const Sim = (() => {
     const v = 3.6;
     const go = a => { c.path = findPath(c.x, c.z, d.X + a.sx + (c.id % 2 ? .35 : -.35), a.sz); };
     if (!c.job) {
+      if (c === G.carr[0] && d.tables && !c.hands.length) { // the first one is the waiter of the bar tables, the others are the transporters
+        c.wait1 = true; c.mv = false; if ((c.t -= dt) > 0) return; c.t = .25;
+        const g = G.cust.filter(x => x.st === 'tb' && !G.carr.some(o => o.job && o.job.guest === x)).sort((a, b) => b.wait - a.wait).find(x => s.counter[d.final + ':' + x.rec] || s.st[d.st[d.st.length - 1].id].out[d.final + ':' + x.rec]);
+        if (g) { const id = d.final + ':' + g.rec, a = d.st[d.st.length - 1], from = s.st[a.id].out[id] ? a : COUNTER, n = Math.min(g.qty - g.got, from === a ? s.st[a.id].out[id] : s.counter[id], 4); c.job = { a: from, take: { [id]: n }, st: 'from', guest: g, to: { ...TSEAT(d, g.tb) } }; go(from); } return;
+      }
       if (c.hands.length) { const to = consumer(d, kind(c.hands[0])); if (!to) { c.hands = []; return; } c.job = { to, take: {}, st: 'to' }; go(to); return; }
       c.t -= dt; c.mv = false; if (c.t > 0) return; c.t = .25; const lim = cCap(i); let best = null, bs = 0; const first = G.cust.find(x => x.slot === 0 && x.st === 'q');
       for (const a of d.st) {
@@ -405,11 +417,12 @@ const Sim = (() => {
     }
     if (!follow(c, v, dt)) return; c.t -= dt; const j = c.job;
     if (j.st === 'from') {
-      c.r = Math.atan2(d.X + j.a.x - c.x, j.a.z - c.z); if (c.t > 0) return; const b = s.st[j.a.id], id = Object.keys(j.take).find(k => j.take[k] > 0 && b.out[k] > 0);
-      if (id && c.hands.length < cCap(i)) { add(b.out, id, -1); add(j.take, id, -1); c.hands.push(id); c.t = .1; return; }
+      c.r = Math.atan2(d.X + j.a.x - c.x, j.a.z - c.z); if (c.t > 0) return; const out = j.a === COUNTER ? s.counter : s.st[j.a.id].out, id = Object.keys(j.take).find(k => j.take[k] > 0 && out[k] > 0);
+      if (id && c.hands.length < cCap(i)) { add(out, id, -1); add(j.take, id, -1); c.hands.push(id); c.t = .1; return; }
       j.take = {}; if (!c.hands.length) { c.job = null; return; } j.st = 'to'; go(j.to); return;
     }
     c.r = Math.atan2(d.X + j.to.x - c.x, j.to.z - c.z); if (c.t > 0) return;
+    if (j.guest) { const g = j.guest; if (g.st === 'tb' && c.hands.length && recOf(c.hands[0]) === g.rec) { c.hands.pop(); c.t = .25; served(i, g); if (c.hands.length && g.st === 'tb') return; } c.job = null; c.t = 0; return; }
     const k = c.hands.findIndex(id => room(i, j.to, id) > 0); if (k >= 0) { put(i, j.to, c.hands.splice(k, 1)[0]); c.t = .1; }
     if (!c.hands.length) { c.job = null; c.t = 0; }
   }
@@ -453,9 +466,10 @@ const Sim = (() => {
   }
   function step1(dt) {
     const S = G.S, was = rush(); S.time += dt; S.rushT += dt; if (S.rushT >= RUSH_EVERY + RUSH_LEN) S.rushT = 0; if (rush() !== was) { if (!was) G.ctx.forEach(c => c.wave = 7); emit(was ? 'rushEnd' : 'rush'); }
-    player(dt); SHOPS.forEach((d, i) => { if (!S.shops[i].open) return; let t = dt; if (d.place && (S.f || Math.abs(d.X + 3 - S.x) > 36)) { const c = G.ctx[i]; c.acc += dt; if (c.acc < .1) return; t = c.acc; c.acc = 0; } inCtx(i, () => { workers(t); customers(t); }); }); hotel(dt); /* places out of sight take bigger steps */
+    rating(dt); player(dt); SHOPS.forEach((d, i) => { if (!S.shops[i].open) return; let t = dt; if (d.place && (S.f || Math.abs(d.X + 3 - S.x) > 36)) { const c = G.ctx[i]; c.acc += dt; if (c.acc < .1) return; t = c.acc; c.acc = 0; } inCtx(i, () => { workers(t); customers(t); }); }); hotel(dt); /* places out of sight take bigger steps */
   }
-  const skillCost = k => nice(SKILLS[k][G.S.skills[k]] * infl());
+  const skillCost = k => wave(SKILLS[k][G.S.skills[k]], SKILL_MIN[G.S.skills[k]]);
+  function decorate(i, k, n) { const q = G.S.shops[i]; if (pct(i) < 100 || !DECO[k] || !(n >= 0 && n < DECO[k].length)) return false; if (n) q.deco[k] = n; else delete q.deco[k]; return true; }
   function buySkill(k) { const S = G.S; if (S.skills[k] > 3 || S.money < skillCost(k)) return false; S.money -= skillCost(k); S.skills[k]++; emit('skill', { k }); return true; }
 
   /* ---------- what to do next ---------- */
@@ -496,6 +510,6 @@ const Sim = (() => {
     if (s.till > 0 && !has(i, 'h:manager')) return g('collect', 'register');
     return null;
   }
-  return { G, load, fresh, pack, step: step1, goTo, walkTo, toFloor, goal, plan, buy, buyHotel, buySkill, skillCost, offer, nextPiece, cost, infl, income, lvl, has, hl, cap, queueCap, handCap, recipes, priceOf, pct, next, rush, sum, kind, recOf, kindCount, consumer, room, free, outLoad, speed, belt, line, along, robotSpot, column, beltSpeed, rounded, slv, spd, bot, regLv, seats, padNext, locked, perMin, points, nightPrice, status, stars, roomState, roomsOpen, lobbyN, arrive, spots, playFee, carriers, placesOpen, placeAt, hSpeed, freeRoom, occ, inCtx };
+  return { G, load, fresh, pack, step: step1, goTo, walkTo, toFloor, goal, plan, buy, buyHotel, buySkill, skillCost, offer, nextPiece, cost, infl, income, lvl, has, hl, cap, queueCap, handCap, recipes, priceOf, pct, next, rush, sum, kind, recOf, kindCount, consumer, room, free, outLoad, speed, belt, line, along, robotSpot, column, beltSpeed, rounded, slv, spd, bot, regLv, seats, padNext, locked, perMin, points, nightPrice, status, stars, roomState, roomsOpen, lobbyN, arrive, decorate, tabs, spots, playFee, carriers, placesOpen, placeAt, hSpeed, freeRoom, occ, inCtx };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;

@@ -198,7 +198,7 @@ const Models = (() => {
   function worker(role, i) {
     const n = role.length + i * 3, pl = SHOPS[i].place, base = pl ? { skin: SKIN[n % 4], hair: HAIR[n % 6], style: n % 5, pants: 0x3b3b45, shirt: 0xffffff, apron: pl.c.trim, hat: '' } : { skin: SKIN[n % 4], hair: HAIR[n % 6], style: n % 3, pants: 0x3b3b45, shirt: [0x33415c, 0xffffff][i], apron: [0xffffff, 0x1f5a57][i], hat: i ? '' : 'chef' };
     if (/fisher|picker/.test(role)) return person({ ...base, hat: 'straw', shirt: 0x3f86d6, apron: 0 });
-    if (role === 'storer') return person({ ...base, hat: 'cap', hatC: pl.c.trim, shirt: pl.c.trim, apron: 0 }); if (role === 'carrier') return person({ ...base, hat: 'cap', hatC: 0xffb52e, shirt: 0xffb52e, apron: 0 }); if (role === 'cashier') return person({ ...base, hat: 'cap', hatC: 0xe8503a, apron: 0xe8503a });
+    if (role === 'storer') return person({ ...base, hat: 'cap', hatC: pl.c.trim, shirt: pl.c.trim, apron: 0 }); if (role === 'waiter') return person({ skin: SKIN[1], hair: HAIR[1], style: 0, shirt: 0xffffff, pants: 0x22222a, hat: '', apron: 0x2f9c8c }); if (role === 'carrier') return person({ ...base, hat: 'cap', hatC: 0xffb52e, shirt: 0xffb52e, apron: 0 }); if (role === 'cashier') return person({ ...base, hat: 'cap', hatC: 0xe8503a, apron: 0xe8503a });
     if (role === 'manager') return person({ ...base, hat: 'top', shirt: 0x2a2a3c, apron: 0, pants: 0x2a2a3c }); return person(base);
   }
   function pose(g, dt, moving, carry, working, sp = 1) {
@@ -263,6 +263,25 @@ const Models = (() => {
   }
   function autoTill(c) { const g = new T.Group(), k = K().m('metal').cyl(.07, .09, .85, 0x9aa4ab, 0, .84, -.12).cyl(.2, .24, .08, 0x3b3b45, 0, .84, -.12).m('paint').box(.86, .6, .12, c, 0, 1.55, -.1).m('gloss').box(.76, .5, .03, 0x14202c, 0, 1.6, -.03).m('glow').box(.1, .14, .02, 0x7fe9ff, -.16, 1.82, -.008).box(.1, .14, .02, 0x7fe9ff, .16, 1.82, -.008).ring(.13, .018, 0x7fe9ff, 0, 1.78, -.008, 0, PI, PI).m('gold').box(.9, .05, .15, 0xffc53d, 0, 2.15, -.1).m('metal').box(.34, .05, .26, 0x9aa4ab, .3, .87, .28).m('glow').box(.28, .012, .02, 0xff4a3a, .3, .925, .28); g.add(k.mesh()); return g; }
 
+  const mix2 = (a, b, t) => new T.Color(a).lerp(new T.Color(b), t).getHex();
+  /* The looks picked by the player, laid over the original colours of a place. */
+  const TH0 = []; function dress(i, deco) {
+    TH0[i] ||= { ...TH[i], c: SHOPS[i].place && { ...SHOPS[i].place.c } }; const o = TH0[i], t = { ...o }, D = k => DECO[k][deco[k] || 0], css = (c, m) => '#' + new T.Color(c).multiplyScalar(m).getHexString();
+    const fl = D('floor'), w = D('wall'), tr = D('trim'), tb = D('table'); if (fl) { t.floor = [fl[1], fl[2]]; t.tile = fl[0] === 'tile'; t.wood = !t.tile; } if (w != null) t.wall = w; if (tr != null) { t.trim = tr; t.roof = new T.Color(tr).multiplyScalar(.72).getHex(); t.sign = tr === 0xffffff ? '#4a4a58' : css(tr, .72); } if (tb) { t.top = tb[0]; t.table = tb[1]; } t.win = D('win') || 'classic';
+    TH[i] = t; if (o.c) Object.assign(SHOPS[i].place.c, o.c, { floor: t.floor, wall: t.wall, trim: t.trim, top: t.top });
+  }
+  /* One window in the back wall. x = middle, y = lower edge, z = wall face */
+  function pane(k, th, x, y, w, h, z) {
+    const s = th.win, tr = th.trim, G1 = 0xbfe9ff, wood = (...a) => k.m('wood').box(...a);
+    if (s === 'round') { const q = Math.min(w, h) * .6; k.m('glass').cyl(q, q, .1, G1, x, y + h / 2, z - .05, 32, PI / 2).m('wood').ring(q, .075, tr, x, y + h / 2, z + .06, 0); wood(.045, q * 2, .05, tr, x, y + h / 2 - q, z + .06); wood(q * 2, .045, .05, tr, x, y + h / 2 - .02, z + .06); k.m('leaf').ball(.1, 0x5aa84a, x - q * .5, y + h / 2 - q - .02, z + .1).ball(.1, 0x6fb04a, x + q * .5, y + h / 2 - q - .02, z + .1).m('gloss').ball(.05, 0xff5573, x, y + h / 2 - q + .02, z + .14); return k.m(); }
+    if (s === 'wide') { w *= 1.5; h *= 1.08; }
+    wood(w + .22, h + .22, .12, tr, x, y - .11, z); k.m('glass').box(w, h, .13, G1, x, y, z + .02);
+    if (s === 'grid') { for (let q = 1; q < 5; q++) wood(.03, h, .16, tr, x - w / 2 + q * w / 5, y, z + .03); for (let q = 1; q < 4; q++) wood(w, .03, .16, tr, x, y + q * h / 4, z + .03); }
+    else if (s === 'wide') { for (const q of [-1, 1]) wood(.045, h, .16, tr, x + q * w / 6, y, z + .03); for (const q of [-1, 1]) k.m('wet').box(.03, h * .8, .135, 0xffffff, x + q * w * .36, y + h * .1, z + .025, 0, 0, .25); }
+    else if (s === 'arch') { k.m('glass').cyl(w / 2, w / 2, .12, G1, x, y + h, z - .04, 32, PI / 2).m('wood').ring(w / 2 + .03, .07, tr, x, y + h, z + .07, 0, PI); for (let q = 0; q < 5; q++) { const a = (q + .5) * PI / 5; k.tube([[x, y + h, z + .09], [x + Math.cos(a) * w / 2, y + h + Math.sin(a) * w / 2, z + .09]], .02, tr); } wood(.05, h, .16, tr, x, y, z + .04); wood(w, .05, .16, tr, x, y + h - .02, z + .04); }
+    else { wood(.05, h + .02, .16, tr, x, y - .01, z + .04); wood(w, .05, .16, tr, x, y + h * .47, z + .04); }
+    wood(w + .4, .07, .3, tr, x, y - .16, z + .08); return k.m();
+  }
   /* Each station: a merged body plus a few moving parts returned as anim(t, busy). */
   function station(s, th, K0) {
     const g = new T.Group(), k = K0 ? K0.off(s.x, s.z) : K(); let anim = null; const part = (kit, x, y, z) => { const m = kit.mesh(); m.position.set(x, y, z); g.add(m); return m; };
@@ -290,14 +309,14 @@ const Models = (() => {
   function shop(i) { // floor, back wall and garden of an open shop
     const g = new T.Group(), th = TH[i], k = K(), f = K('floor');
     const fx0 = -4.6, fx1 = 11.9;
-    if (i === 2 || i === 4) { f.m('tile'); for (let x = 0; x < 11; x++) for (let z = 0; z < 10; z++) f.box(1.485, .1, 1.515, th.floor[(x + z) % 2], fx0 + .75 + x * 1.5, -.1, -7.7 + .76 + z * 1.53); f.m('stone').box(fx1 - fx0, .06, 15.3, 0xd8c8c4, (fx0 + fx1) / 2, -.1, 0); }
+    if (th.tile) { f.m('tile'); for (let x = 0; x < 11; x++) for (let z = 0; z < 10; z++) f.box(1.485, .1, 1.515, th.floor[(x + z) % 2], fx0 + .75 + x * 1.5, -.1, -7.7 + .76 + z * 1.53); f.m('stone').box(fx1 - fx0, .06, 15.3, 0xd8c8c4, (fx0 + fx1) / 2, -.1, 0); }
     else { for (let z = 0; z < 32; z++) { let x = fx0, n = z * 5 % 7; while (x < fx1 - .05) { const l = Math.min(fx1 - x, 2.1 + ((n += 3) % 4) * .5); f.m('floor').box(l - .02, .1, .465, th.floor[n % 2], x + l / 2, -.1, -7.45 + z * .48); x += l; } } f.m('wood').box(fx1 - fx0, .05, 15.4, 0x4b332a, (fx0 + fx1) / 2, -.1, 0); }
     if (!i) { for (let z = 0; z < 5; z++) f.box(5.9, .12, .62, z % 2 ? 0xb98050 : 0xa87043, -7.45, -.12, -5.6 + z * .66); for (const [x, z] of [[-10.2, -5.9], [-10.2, -2.6], [-7.4, -5.95], [-7.4, -2.55]]) k.cyl(.13, .13, 1.1, 0x7a4a2d, x, -.6, z, 7).ball(.15, 0xf5d9a6, x, .52, z); k.box(.3, .35, 12.6, 0x8b8f96, -4.75, -.25, 1.35); }
     // back wall, layered: plinth, panelling, plaster or brick, beams, windows, shelves
     const mid = (fx0 + fx1) / 2, len = fx1 - fx0, wm = i === 3 ? 'brick' : 'plaster'; k.m(wm).box(len, 2.5, .25, th.wall, mid, 0, -8.05).m('wood').box(len + .4, .22, .5, th.trim, mid, 2.45, -8).box(len, .16, .36, th.trim, mid, 0, -7.95).box(len, .07, .34, th.trim, mid, .82, -7.95);
     for (let x = fx0 + .3; x < fx1; x += .6) k.m('wood').box(.56, .66, .06, new T.Color(th.trim).lerp(new T.Color(th.wall), .35).getHex(), x, .16, -7.9); for (const x of [fx0 + .12, 3.1, 8.2, fx1 - .12]) k.m('wood').box(.22, 2.5, .36, th.trim, x, 0, -7.97);
     for (let x = fx0 - .1; x < fx1 + .3; x += .42) k.m(i === 2 || i === 4 ? 'gloss' : 'stone').cyl(.13, .13, 1, th.roof, x + .1, 2.3, -8.15, 16, PI / 2 + .3); k.m('wood').box(len + .8, .1, .14, th.trim, mid, 2.6, -7.62);
-    for (const x of [-2.6, 1.3, 6.3, 10]) { k.m('wood').box(1.42, 1.02, .12, th.trim, x, 1.05, -7.92).m('glass').box(1.2, .8, .13, 0xbfe9ff, x, 1.16, -7.9).m('wood').box(.05, .82, .16, th.trim, x, 1.15, -7.88).box(1.2, .05, .16, th.trim, x, 1.54, -7.88).box(1.6, .07, .3, th.trim, x, 1.0, -7.84).m('cloth'); for (let c = 0; c < 6; c++) for (const s of [-1, 1]) if (c < 3) k.cyl(.05, .07, .78, i === 0 ? 0xffffff : th.roof, x + s * (.62 - c * .085), 1.17, -7.8); }
+    for (const x of [-2.6, 1.3, 6.3, 10]) { pane(k, th, x, 1.16, 1.2, th.win === 'arch' ? .6 : .8, -7.92); if (th.win === 'classic') k.m('cloth'); if (th.win === 'classic') for (let c = 0; c < 6; c++) for (const s of [-1, 1]) if (c < 3) k.cyl(.05, .07, .78, i === 0 ? 0xffffff : th.roof, x + s * (.62 - c * .085), 1.17, -7.8); }
     for (const x of [-.8, 4.4]) { k.m('wood').box(1.5, .06, .3, 0x9a6236, x, 1.35, -7.78).box(1.5, .06, .3, 0x9a6236, x, 1.85, -7.78); for (let j = 0; j < 10; j++) { const c = [0xe8503a, 0xffb52e, 0x4fae72, 0x3f86d6, 0xf587b0][(j * 3 + i) % 5], jx = x - .58 + (j % 5) * .29, jy = j < 5 ? 1.41 : 1.91; k.m('gloss').cyl(.09, .09, .22, c, jx, jy, -7.78).m('metal').cyl(.095, .095, .05, 0xdfe7ec, jx, jy + .21, -7.78).m('paint').box(.12, .09, .012, 0xffffff, jx, jy + .06, -7.685); } }
     // front planters
     for (const x of [-4.4, 11.8]) { k.box(.9, .45, .9, th.trim, x, 0, 6.9); k.m('soil').box(.78, .05, .78, 0x734627, x, .43, 6.9); bush(k, x, 6.9, i === 4 ? 0xff7ac0 : 0x5aa84a, [0xff5573, 0xffffff, 0xffc23c]); }
@@ -313,7 +332,8 @@ const Models = (() => {
       for (let b = 0; b < 5; b++) { const x = 3.5 + .95 * b; k.m('metal').cyl(.24, .27, .05, 0x3b3b45, x, 0, 2.98).cyl(.045, .045, .56, 0xdfe7ec, x, .04, 2.98).m('gold').ring(.17, .018, 0xffc53d, x, .24, 2.98).m('cloth').cyl(.24, .22, .1, 0xc8442e, x, .58, 2.98).m('gold').ring(.235, .016, 0xffc53d, x, .61, 2.98); }
       k.m('gold').box(4.7, .05, .05, 0xffc53d, 5.6, .2, 2.5); for (const x of [3.4, 4.9, 6.4, 7.8]) k.m('metal').cyl(.012, .012, 1, 0x3a2a26, x, 2.25, 1.9).m('gold').cyl(.05, .2, .16, 0xffc53d, x, 2.12, 1.9).m('glow').ball(.1, 0xffdf9a, x, 2.1, 1.9);
       k.m('glow').ring(.42, .035, 0xff5fa2, 8.9, 1.9, -7.7, 0).ring(.26, .03, 0x55e0ff, 8.9, 1.9, -7.68, 0).box(.05, .6, .04, 0x55e0ff, 8.9, 1.2, -7.68);
-      for (const [x, z] of [[10.7, -2.6], [10.7, .4], [-2.6, -1.6]]) { k.m('wood').cyl(.36, .36, .85, 0x9a6236, x, 0, z).m('metal').cyl(.385, .385, .06, 0x3a2a26, x, .16, z).cyl(.385, .385, .06, 0x3a2a26, x, .62, z).m('wood').cyl(.52, .52, .07, 0xb98a5e, x, .85, z).m('glow').ball(.06, 0xffdf9a, x, 1.02, z).m('glass').cyl(.09, .09, .16, 0xbfe9ff, x, .92, z); }
+      for (const [x, z] of SHOPS[1].tables) { k.m('wood').cyl(.34, .34, .78, th.table, x, 0, z).m('metal').cyl(.365, .365, .06, 0x3a2a26, x, .14, z).cyl(.365, .365, .06, 0x3a2a26, x, .56, z).m('wood').cyl(.5, .5, .07, mix2(th.top, th.table, .35), x, .78, z).m('gold').ring(.5, .014, 0xffc53d, x, .82, z).m('glow').ball(.05, 0xffdf9a, x, .93, z).m('glass').cyl(.075, .075, .14, 0xbfe9ff, x, .85, z); }
+      for (let q = 0; q < SHOPS[1].tables.length * 2; q++) { const s = TSEAT(SHOPS[1], q); k.m('metal').cyl(.2, .23, .05, 0x3b3b45, s.x, 0, s.z).cyl(.04, .04, .54, 0xdfe7ec, s.x, .04, s.z).m('gold').ring(.15, .016, 0xffc53d, s.x, .24, s.z).m('cloth').cyl(.22, .2, .1, th.trim === 0x4a2c20 ? 0xc8442e : th.trim, s.x, .56, s.z); }
       k.m();
     }
     const extra = {}; for (const s of [...SHOPS[i].st, REG, COUNTER]) extra[s.id] = station(s, th, k); g.add(k.mesh(), f.mesh(false)); g.st = extra; return g;
@@ -341,12 +361,12 @@ const Models = (() => {
     const th = TH[i], k = K(), wm = i === 3 ? 'brick' : 'plaster', post = (x, z) => k.m('wood').box(.36, 1.2, .3, th.trim, x, 0, z).m('gold').ball(.11, 0xffc53d, x, 1.28, z), solid = (x, z0, z1) => { k.m(wm).box(.25, 1, z1 - z0, th.wall, x, 0, (z0 + z1) / 2).m('wood').box(.38, .1, z1 - z0 + .1, th.trim, x, 1, (z0 + z1) / 2).box(.34, .14, z1 - z0, th.trim, x, 0, (z0 + z1) / 2); for (let z = z0 + .2; z <= z1; z += 2.4) post(x, z); }, wall = (x, z0, z1) => { if (!door || x < 12.1 && n) return solid(x, z0, z1); solid(x, z0, 3.7); solid(x, 6.3, z1); k.m('wood').box(1.5, .06, 2.6, th.trim, x, -.03, 5).m(); };
     if (!n) { wall(12.05, -7.7, 7.5); return k.mesh(); }
     const x1 = hallEnd(n), len = x1 - 11.9, mid = (x1 + 11.9) / 2; wall(12.05, -7.7, -4.2); wall(x1 + .1, -4.1, 7.4);
-    const f = K('floor'); if (i === 2 || i === 4) { f.m('tile'); for (let x = 11.9; x < x1 - .05; x += 1.5) for (let z = 0; z < 8; z++) { const w = Math.min(1.5, x1 - x); f.box(w - .015, .1, 1.455, th.floor[(Math.round((x - 11.9) / 1.5) + z) % 2], x + w / 2, -.1, -3.45 + z * 1.47); } f.m('stone').box(len, .06, 11.7, 0xd8c8c4, mid, -.1, 1.7); }
+    const f = K('floor'); if (th.tile) { f.m('tile'); for (let x = 11.9; x < x1 - .05; x += 1.5) for (let z = 0; z < 8; z++) { const w = Math.min(1.5, x1 - x); f.box(w - .015, .1, 1.455, th.floor[(Math.round((x - 11.9) / 1.5) + z) % 2], x + w / 2, -.1, -3.45 + z * 1.47); } f.m('stone').box(len, .06, 11.7, 0xd8c8c4, mid, -.1, 1.7); }
     else { for (let z = 0; z < 25; z++) { let x = 11.9, q = z * 5 % 7; while (x < x1 - .05) { const l = Math.min(x1 - x, 2.1 + ((q += 3) % 4) * .5); f.box(l - .02, .1, .465, th.floor[q % 2], x + l / 2, -.1, -3.95 + z * .48); x += l; } } f.m('wood').box(len, .05, 11.7, 0x4b332a, mid, -.1, 1.7); }
     // back wall with windows and lamps
     k.m(wm).box(len, 2.1, .25, th.wall, mid, 0, -4.25).m('wood').box(len + .3, .2, .46, th.trim, mid, 2.05, -4.22).box(len, .16, .36, th.trim, mid, 0, -4.2).box(len, .07, .34, th.trim, mid, .82, -4.2); for (let x = 12.1; x < x1; x += .42) k.m(i === 2 || i === 4 ? 'gloss' : 'stone').cyl(.13, .13, .9, th.roof, x, 1.95, -4.4, 16, PI / 2 + .3);
     for (let m = 0; m < n; m++) {
-      const cx = HALL + SEC * (m + .5); k.m('wood').box(1.9, .9, .12, th.trim, cx, .98, -4.12).m('glass').box(1.7, .7, .13, 0xbfe9ff, cx, 1.08, -4.1).m('wood').box(.05, .72, .16, th.trim, cx, 1.07, -4.08); for (const q of [-1.5, 1.5]) k.m('metal').cyl(.04, .04, .16, 0x3b4a4a, cx + q, 1.5, -4.05, 12, PI / 2).m('glow').ball(.13, 0xffdf9a, cx + q, 1.5, -3.9);
+      const cx = HALL + SEC * (m + .5); pane(k, th, cx, 1.08, th.win === 'wide' ? 1.5 : th.win === 'arch' ? 1.1 : 1.7, th.win === 'arch' ? .36 : .7, -4.12); for (const q of [-1.5, 1.5]) k.m('metal').cyl(.04, .04, .16, 0x3b4a4a, cx + q, 1.5, -4.05, 12, PI / 2).m('glow').ball(.13, 0xffdf9a, cx + q, 1.5, -3.9);
       k.m('cloth').box(3.3, .025, 1.95, new T.Color(th.trim).lerp(new T.Color(0xffffff), .25).getHex(), cx, .005, 1.35).box(3, .03, 1.65, th.trim, cx, .006, 1.35);
       for (const sd of [-1, 1]) { const z = sd * 1.22; k.m('metal').cyl(.4, .46, .06, 0x3b3b45, cx, 0, z).cyl(.08, .08, .7, 0x9aa4ab, cx, .04, z).m('wood').box(1.5, .09, 1.55, th.top === 0xffffff ? 0xf6e6d8 : th.top, cx, .74, z).box(1.4, .08, 1.45, th.table, cx, .67, z).m('gloss').cyl(.05, .06, .1, 0xffffff, cx, .83, z + sd * .3).m('leaf').ball(.075, [0xff5573, 0xffffff, 0xffc23c][(m + sd + 3) % 3], cx, .98, z + sd * .3).m('gloss').cyl(.045, .05, .13, 0xb3202e, cx - .12, .83, z + sd * .12).cyl(.045, .05, .13, 0x3a2a26, cx + .12, .83, z + sd * .12); }
       for (let q = 0; q < 8; q++) { const s = SEAT(m * 8 + q), bx = s.x + s.col * .23; k.m('wood').box(.46, .06, .46, th.table, s.x, .34, s.z).box(.07, .62, .44, th.table, bx, .36, s.z); for (const u of [-.18, .18]) for (const w of [-.18, .18]) k.cyl(.028, .022, .34, th.table, s.x + u, 0, s.z + w); k.m('cloth').box(.42, .07, .42, th.trim, s.x, .39, s.z).box(.05, .34, .36, th.trim, bx - s.col * .05, .58, s.z); }
@@ -356,5 +376,5 @@ const Models = (() => {
   }
   const sit = (g, on, h = .11) => { g.position.y = on ? h : 0; if (on) { g.legs[0].rotation.x = g.legs[1].rotation.x = -1.45; g.body.position.y = 0; } };
   const quality = hi => { mat.clearcoat = hi ? 1 : 0; mat.needsUpdate = true; lawns.forEach(m => m.visible = hi); lawns.hi = hi; };
-  return { mat, Kit, item, itemGeo, person, hero, LOOK, DEF, forget, customer, worker, pose, station, plant, shop, extras, street, TH, tree, bush, leaves, flower, grass, part: K, conveyor, robot, harvester, autoTill, wing, sit, quality, BY };
+  return { mat, Kit, item, itemGeo, person, hero, LOOK, DEF, forget, customer, worker, pose, station, dress, plant, shop, extras, street, TH, tree, bush, leaves, flower, grass, part: K, conveyor, robot, harvester, autoTill, wing, sit, quality, BY };
 })();
