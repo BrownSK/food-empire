@@ -2,7 +2,7 @@ import re,os,shutil,hashlib,json
 G='/home/claude/game';O='/home/claude/app';N='/home/claude/lib/node_modules'
 icons='/home/claude/appsrc/icons'
 shutil.rmtree(O,ignore_errors=True);os.makedirs(O)
-for f in ['data.js','sim.js','audio.js','models.js','hotel.js','places.js','main.js']: shutil.copy(f'{G}/{f}',O)
+for f in ['data.js','sim.js','audio.js','models.js','hotel.js','places.js','south.js','main.js']: shutil.copy(f'{G}/{f}',O)
 shutil.copy(f'{N}/three/build/three.min.js',O); shutil.copy('/home/claude/appsrc/pwa.js',O)
 for w in (500,600,700):
   for s in ('latin','latin-ext'): shutil.copy(f'{N}/@fontsource/fredoka/files/fredoka-{s}-{w}-normal.woff2',O)

@@ -1,5 +1,5 @@
 /* Food Empire: all balance numbers, shop layouts and texts live here. No 3D, no DOM. */
-const VERSION = '3.2';                       // distance between two shops along the street
+const VERSION = '4.0';                       // distance between two shops along the street
 const RUSH_EVERY = 150, RUSH_LEN = 25;
 const MILESTONES = [1, 10, 50, 100, 250, 500], MILE_PAY = [3, 10, 30, 60, 150, 400]; // reward = base value x this
 const SKILLS = {                      // global abilities, 4 levels each
@@ -20,6 +20,7 @@ const SHOPS = [
       { id: 'pier', src: 1, out: 'fish', t: 1.5, x: -8.4, z: -5.5, w: 1.6, d: .7, sx: -8.4, sz: -4.3, wx: -9.7, wz: -4, wr: -Math.PI / 2, role: 'fisher' },
       { id: 'board', in: ['fish'], out: 'cut', t: 1, x: -.8, z: -5.6, w: 2.6, d: 1.1, role: 'cutter' },
       { id: 'plate', in: ['cut'], out: 'roll', rs: 1, t: 1.2, x: 4.8, z: -5.6, w: 2.6, d: 1.1, role: 'plater' }],
+    more: [{ id: 'wash', mk: 'fish2', after: 'pier', t: .45, x: -3.35, z: -5.6, w: 1.7, d: 1.1, role: 'washer' }, { id: 'rice', mk: 'kit', after: 'board', t: .45, x: 2, z: -5.6, w: 1.9, d: 1.1, role: 'ricer' }],
     hires: [['cashier', 10], ['fisher', 18], ['cutter', 32], ['carrier', 25], ['plater', 40], ['manager', 60]] },
   { id: 'bar', v: 40, open: 0, carriers: 1, stools: 5, tables: [[10.7, -2.6, 0], [10.7, .4, 0], [10.7, 3.1, 0], [4.2, 5.6, 1], [7.5, 5.6, 1]],
     recipes: [['orange', 1], ['lemonade', 1.5], ['berry', 2.2], ['tropical', 3], ['blue', 4]], recipeCost: [60, 110, 190, 320],
@@ -27,6 +28,7 @@ const SHOPS = [
       { id: 'fruit', src: 1, out: 'fruit', t: 1, x: -1.7, z: -5.5, w: 2.6, d: 1.2, role: 'picker' },
       { id: 'juicer', in: ['fruit'], out: 'juice', t: .9, x: 3.2, z: -5.7, w: 2.6, d: 1.1, role: 'juicerman' },
       { id: 'shaker', in: ['juice'], out: 'drink', rs: 1, t: 1, x: 8, z: -5.7, w: 2.6, d: 1.1, role: 'mixologist' }],
+    more: [{ id: 'rinse', mk: 'fresh', after: 'fruit', t: .45, x: .75, z: -5.7, w: 1.7, d: 1.1, role: 'rinser' }, { id: 'ice', mk: 'blend', after: 'juicer', t: .45, x: 5.6, z: -5.7, w: 1.7, d: 1.1, role: 'icer' }],
     hires: [['cashier', 14], ['picker', 18], ['juicerman', 28], ['carrier', 28], ['mixologist', 40], ['manager', 60]] },
 ];
 /* ---------- the fifteen places on the street ----------
@@ -56,11 +58,15 @@ const PI0 = 2, placeI = id => PI0 + PLACES.findIndex(p => p.id === id); // place
 const AREA = { x0: -4.3, x1: 11.4, z0: -21, z1: -8.3, gx0: 9.3, gx1: 11.4 }; // the part behind the counter, and the way in
 for (const p of PLACES) SHOPS.push({ id: p.id, place: p, v: 1, open: 0, recipes: [[p.id + 1, 1], [p.id + 2, 1.7], [p.id + 3, 2.6]], recipeCost: [55, 150],
   st: [{ id: 'store', src: 1, out: p.A, t: 1, x: -1, z: -5.6, w: 2.6, d: 1.1, role: 'storer' }, { id: 'prep', in: [p.A], out: p.B, rs: 1, t: 1, x: 4.4, z: -5.7, w: 2.6, d: 1.1, role: 'maker' }],
+  more: [{ id: 'mid', mk: p.A + '2', after: 'store', t: .45, x: 1.7, z: -5.6, w: 1.9, d: 1.1, role: 'sorter' }, { id: 'pack', after: 'prep', t: .45, x: 7.6, z: -5.7, w: 1.9, d: 1.1, role: 'packer' }],
   hires: [['cashier', 14], ['storer', 18], ['maker', 30], ['carrier', 28], ['manager', 60]] });
 /* Every station has its own upgrade list. Costs are multiples of the shop's base value. */
 SHOPS.forEach((s, i) => {
   s.i = i; s.X = [0, 31][i] ?? P0; s.final = s.st[s.st.length - 1].out; const n = s.st.length, v = s.v, H = Object.fromEntries(s.hires), pads = s.pads = {};
-  s.st.forEach(a => { a.sx ??= a.x; a.sz ??= a.z + a.d / 2 + .6; a.wx ??= a.x; a.wz ??= a.z - 1.15; a.wr ??= 0; });
+  /* all = every station there can be, in working order; st = the ones that exist now (see stations()) */
+  s.all = s.st.slice(); s.st.forEach(a => a.mk = a.out === s.final ? a.out + '3' : a.out); if (s.place) s.st[1].mk = s.place.A + '3';
+  for (const a of s.more) { a.extra = 1; s.all.splice(s.all.findIndex(q => q.id === a.after) + 1, 0, a); }
+  s.all.forEach(a => { a.sx ??= a.x; a.sz ??= a.z + a.d / 2 + .6; a.wx ??= a.x; a.wz ??= a.z - 1.15; a.wr ??= 0; });
   const it = (id, type, key, cost, lvl, at) => ({ id, type, key, lvl, at, cost: Math.max(1, Math.round(cost)) * v });
   const side = a => a.x > 8.5 && a.z > -3, hasSide = s.st.some(side);
   for (const a of s.st) {
@@ -68,13 +74,15 @@ SHOPS.forEach((s, i) => {
     const S = [66, 185, 430].map(c => c / n), D = [28, 75, 180].map(c => c / n);
     pads[a.id] = { id: a.id, x: pos[0], z: pos[1], list: [it('h:' + a.role, 'hire', a.role, H[a.role], 0, a.id), it(`dep:${a.id}:1`, 'dep', 'dep', D[0], 1, a.id), it(`spd:${a.id}:1`, 'spd', 'spd', S[0], 1, a.id), it(`dep:${a.id}:2`, 'dep', 'dep', D[1], 2, a.id), it(`spd:${a.id}:2`, 'spd', 'spd', S[1], 2, a.id), it('bot:' + a.id, 'bot', 'bot', 270 / n, 0, a.id), it(`dep:${a.id}:3`, 'dep', 'dep', D[2], 3, a.id), it(`spd:${a.id}:3`, 'spd', 'spd', S[2], 3, a.id)] };
   }
+  s.more.forEach((a, k) => { const c = [[110, 20, 55, 90, 50, 130], [200, 30, 80, 130, 70, 190]][k]; pads[a.id] = { id: a.id, x: a.x, z: -2.95, list: [it('st:' + a.id, 'st', 'st', c[0], 0, a.id), it(`dep:${a.id}:1`, 'dep', 'dep', c[1], 1, a.id), it(`spd:${a.id}:1`, 'spd', 'spd', c[2], 1, a.id), it('bot:' + a.id, 'bot', 'bot', c[3], 0, a.id), it(`dep:${a.id}:2`, 'dep', 'dep', c[4], 2, a.id), it(`spd:${a.id}:2`, 'spd', 'spd', c[5], 2, a.id)] }; });
   const up = (k, l, c) => it(`u:${k}:${l}`, 'up', k, c, l), srt = l => l.sort((a, b) => a.cost - b.cost);
   const car = (l, c) => it('car:' + l, 'car', 'car', c, l), P = s.place;
   pads.line = { id: 'line', x: -.7, z: -.9, list: [it('h:carrier', 'hire', 'carrier', H.carrier, 0), ...(i ? [car(2, 55), car(3, 130)] : [up('mac', 1, 40), car(2, 55), up('mac', 2, 100), car(3, 130), up('mac', 3, 210)])] };
   pads.register = { id: 'register', x: -.6, z: 3.5, list: [it('h:cashier', 'hire', 'cashier', H.cashier, 0), it('h:manager', 'hire', 'manager', H.manager, 0), it('reg:1', 'reg', 'reg', 24, 1), it('reg:2', 'reg', 'reg', 60, 2), it('bot:register', 'bot', 'bot', 90, 0, 'register'), it('reg:3', 'reg', 'reg', 120, 3)] };
   pads.counter = { id: 'counter', x: 3.6, z: -.9, list: srt([...s.recipes.slice(1).map(([r], k) => it('r:' + r, 'rec', r, s.recipeCost[k])), up('pri', 1, 45), up('pri', 2, 120), up('pri', 3, 280), it('dep:counter:1', 'dep', 'dep', 12, 1, 'counter'), it('dep:counter:2', 'dep', 'dep', 35, 2, 'counter'), it('dep:counter:3', 'dep', 'dep', 75, 3, 'counter')]) };
   pads.front = { id: 'front', x: -2.9, z: 6.1, list: P ? [up('cli', 1, 36), up('pl', 1, 48), up('cli', 2, 100), up('pl', 2, 130), up('cli', 3, 220), up('pl', 3, 280)] : i ? [up('cli', 1, 36), up('cli', 2, 100), up('cli', 3, 220)] : [up('cli', 1, 36), up('exp', 1, 60), up('cli', 2, 100), up('exp', 2, 160), up('cli', 3, 220), up('exp', 3, 340)] };
-  for (const k in pads) pads[k].list.forEach(p => { p.pad = k; p.si = i; if (p.key === 'exp') p.req = 'u:mac:1'; });
+  pads.front.list = srt([...pads.front.list, up('ter', 1, 80), up('ter', 2, 190), up('ter', 3, 340)]);
+  for (const k in pads) pads[k].list.forEach(p => { p.pad = k; p.si = i; if (p.key === 'exp') p.req = 'u:mac:1'; if (p.type === 'st') p.req = 'h:manager'; if (p.type === 'st' || s.more.some(a => a.id === k) || p.key === 'ter') p.late = 1; }); // late = added in 4.0: not needed to keep the 100% reward of older games
   /* recommended order, used by the goal bar: the staff in the original order, then whatever is cheapest */
   const seq = s.seq = s.hires.map(([r]) => Object.values(pads).flatMap(q => q.list).find(p => p.id === 'h:' + r)), done = new Set(seq.map(p => p.id));
   for (;;) { const c = Object.values(pads).map(q => q.list.find(p => !done.has(p.id))).filter(p => p && (!p.req || done.has(p.req))); if (!c.length) break; c.sort((a, b) => a.cost - b.cost); seq.push(c[0]); done.add(c[0].id); }
@@ -95,10 +103,35 @@ const DECO = {
 const decoParts = i => (SHOPS[i].place ? ['floor', 'wall', 'trim', 'table'] : ['floor', 'wall', 'trim', 'table', 'win']);
 /* Prices follow income. A new building costs about this many minutes of what you earn now; all upgrades of one place
    together, and all hotel furniture together, are spread the same way, so cheap ones stay cheap and big ones stay big. */
-const BUILD_MIN = 13, SHOP_MIN = 8, HOTEL_MIN = 30, SKILL_MIN = [.4, 1.5, 4, 8];
+const BUILD_MIN = 13, SHOP_MIN = 10, HOTEL_MIN = 30, SKILL_MIN = [.4, 1.5, 4, 8];
 const REG = { id: 'register', x: 1.6, z: 1.8, w: 1.7, d: 1, sx: 1.6, sz: .7, wx: 1.2, wz: .85, wr: 0 };
 const COUNTER = { id: 'counter', x: 5.6, z: 1.8, w: 4.8, d: 1, sx: 5.6, sz: .7 };
 const BIN = { id: 'bin', x: -3.6, z: .6, w: .8, d: .8, sx: -2.6, sz: .6 };
+/* ---------- south of the street ----------
+   Terraces at z 13-17.5, the road at 18.2-21.8, the railway at 22.6-24.4, and the four stations behind it. */
+const TERX = [3.4, -.9, 7.7], TSPOT = k => { const m = TERX[k >> 2], [dx, dz] = [[-.95, 0], [.95, 0], [0, -.95], [0, .95]][k & 3]; return [m + dx, 15.2 + dz, Math.atan2(-dx, -dz), 'sit']; }; // seat k of a terrace, four at each table
+const SOUTH = 35.3, LANE = [19.1, 20.9], RAIL = 23.5, HZ = 29.4, STOPX = -4; // STOPX: the stop in front of every building, seen from its till
+const HUBS = [
+  { id: 'bus', x: 8, w: 15, base: 5000, speed: 24, min: 1.8, max: 6, need: ['needBar'] },
+  { id: 'uber', x: 30, w: 15, base: 14000, speed: 38, min: 1.4, max: 4.4, need: ['needRec'] },
+  { id: 'train', x: 53, w: 19, base: 45000, speed: 62, min: 1.5, max: 3.6, need: ['needStar', 2] },
+  { id: 'air', x: 92, w: 38, base: 160000, speed: 110, min: 2.6, max: 3.8, need: ['needPl', 3] },
+];
+const HUBK = ['fleet', 'fare', 'hall'], HUB_MIN = [.8, 2, 4.5], hubAt = (x, z) => (z < 24.9 ? -1 : HUBS.findIndex(h => Math.abs(x - h.x) < h.w / 2 + .6));
+/* ---------- achievements: each gives a title, some also clothes or something for your head ---------- */
+const ACH = [
+  { id: 'sell1', goal: 100, of: 'sold' }, { id: 'sell2', goal: 2000, of: 'sold', hat: 'beret' }, { id: 'sell3', goal: 20000, of: 'sold', fit: 'ninja' },
+  { id: 'rich1', goal: 1e5, of: 'earned', money: 1 }, { id: 'rich2', goal: 1e7, of: 'earned', money: 1, fit: 'gold' }, { id: 'rich3', goal: 1e9, of: 'earned', money: 1, hat: 'halo' },
+  { id: 'star1', goal: 1, of: 'star' }, { id: 'star3', goal: 3, of: 'star', hat: 'shades' }, { id: 'star5', goal: 5, of: 'star', fit: 'royal' },
+  { id: 'place1', goal: 1, of: 'places' }, { id: 'place5', goal: 5, of: 'places', hat: 'phones' }, { id: 'place15', goal: 15, of: 'places', fit: 'hero' },
+  { id: 'full1', goal: 1, of: 'full' }, { id: 'full5', goal: 5, of: 'full', hat: 'crown' }, { id: 'vip', goal: 50, of: 'vip' },
+  { id: 'extra', goal: 6, of: 'extra', fit: 'space' }, { id: 'hub1', goal: 1, of: 'hubs', hat: 'pcap' }, { id: 'hub4', goal: 4, of: 'hubs', fit: 'pilot' },
+  { id: 'ride', goal: 25, of: 'ride' }, { id: 'deco', goal: 3, of: 'deco' },
+];
+/* ---------- adverts ----------
+   There is no advertising company connected yet: the video is the game's own promo and the strip is switched off.
+   When there is an account, its player goes into `video` and its strip into `strip`. */
+const ADS = { video: null, strip: false, secs: 15, every: 300, minutes: 2, share: .5 };
 /* ---------- the hotel ---------- */
 const FH = 4.2;                                        // height of one floor
 const REC = { x0: 43.4, x1: 57.4 }, DESK = { id: 'desk', x: 49.6, z: -1.6, w: 3.6, d: 1, sx: 49.6, sz: -2.7 }, LIFT = { id: 'lift', x: 55, z: -6.9, sx: 55, sz: -5.5 };
@@ -116,6 +149,15 @@ const nice = n => { if (n < 100) return Math.round(n / 5) * 5; const p = Math.po
 
 const L = {
 it: {
+  open1: 'Apri', needPl: 'Prima apri {0} attrazioni', transit: 'Trasporti', travel: 'Viaggia', travelB: 'Scegli dove andare. Puoi salire da qualsiasi punto.', with: 'Con', stop: 'Fermata', here: 'Sei qui', hubIn: '{0} al minuto',
+  hub: { bus: 'Stazione dei bus', uber: 'Stazione Uber', train: 'Stazione dei treni', air: 'Aeroporto' }, veh: { bus: 'Bus', uber: 'Uber', train: 'Treno', air: 'Aereo' },
+  hubD: { bus: 'Una fermata davanti a ogni edificio. Porta clienti e ti dà un passaggio.', uber: 'Auto che ti portano più in fretta. Porta clienti in tutta la via.', train: 'Un treno veloce lungo tutta la via.', air: 'Aerei che decollano davvero. Il modo più veloce per andare lontano.' },
+  hk: { fleet: 'Più corse', fare: 'Biglietti migliori', hall: 'Stazione più grande' }, hkD: { fleet: 'Più mezzi in strada. Guadagno: {0} → {1} al minuto.', fare: 'I passeggeri pagano di più: {0} → {1} al minuto.', hall: 'Più clienti in tutti i negozi, e guadagno {0} → {1} al minuto.' },
+  ter: 'Terrazza', exTer: 'Tavoli all\'aperto dall\'altra parte della via: {0} → {1} posti. Ogni ospite paga altri {2}.', newSt: 'Nuova postazione: {0}', exSt: 'Un passaggio in più nella produzione, con il suo addetto già incluso. Tutti i prodotti qui si vendono al 25% in più.',
+  ach: 'Traguardi', achD: 'Titoli e vestiti premio', achN: '{0} su {1} raggiunti', achGot: 'Nuovo titolo: {0}', useT: 'Usa', usedT: 'In uso', prize: 'Premio: {0}', lockd: 'Si sblocca con il traguardo «{0}»',
+  at: { sell1: 'Apprendista', sell2: 'Maestro del banco', sell3: 'Leggenda del sushi', rich1: 'Commerciante', rich2: 'Milionario', rich3: 'Magnate', star1: 'Albergatore', star3: 'Gran direttore', star5: 'Re dell\'hotel', place1: 'Esploratore', place5: 'Sindaco della via', place15: 'Imperatore', full1: 'Perfezionista', full5: 'Inarrestabile', vip: 'Amico dei VIP', extra: 'Ingegnere', hub1: 'Autista', hub4: 'Comandante', ride: 'Viaggiatore', deco: 'Designer' },
+  ao: { sold: 'Prodotti venduti', earned: 'Incassi totali', star: 'Stelle dell\'hotel', places: 'Attrazioni aperte', full: 'Locali arrivati al 100%', vip: 'Clienti VIP serviti', extra: 'Nuove postazioni costruite', hubs: 'Stazioni costruite', ride: 'Viaggi fatti', deco: 'Locali decorati' },
+  ad: { get: 'Guarda: +{0}', t: 'Pubblicità', wait: 'Ancora {0} s', take: 'Prendi {0}', no: 'Rinuncia', got: 'Hai ricevuto {0}', visit: 'Da scoprire in Via dei Sapori' },
   up3: { place: 'Costruisci: {0}', car: 'Trasportatore {0}', pl: 'Più posti' }, needPlace: 'Prima costruisci: {0}', places: 'Attrazioni', placesT: 'Le tue attrazioni', placesN: '{0} su {1} aperte', secret: 'Sorpresa', secretD: 'Scopri cosa arriva quando apri quella prima.', secretN: 'Ogni giocatore riceve le 15 attrazioni in un ordine diverso.', manage: 'Gestisci', back: 'Tutte le attrazioni', nowOpen: 'Aperta',
   exCar: 'Trasportatori che spostano i prodotti qui: {0} → {1}. Lavorano insieme, anche accanto al nastro.', exPl: 'Più ospiti possono divertirsi insieme: {0} → {1} posti. Ognuno paga altri {2}.', allPlaces: 'Tutte le 15 attrazioni sono aperte!',
 
@@ -162,6 +204,15 @@ it: {
   noGL: 'Questo browser non riesce a mostrare la grafica 3D. Prova con Chrome, Safari o Edge aggiornati.',
 },
 en: {
+  open1: 'Open', needPl: 'First open {0} attractions', transit: 'Transport', travel: 'Travel', travelB: 'Choose where to go. You can get on from anywhere.', with: 'By', stop: 'Stop', here: 'You are here', hubIn: '{0} a minute',
+  hub: { bus: 'Bus station', uber: 'Uber station', train: 'Train station', air: 'Airport' }, veh: { bus: 'Bus', uber: 'Uber', train: 'Train', air: 'Plane' },
+  hubD: { bus: 'A stop in front of every building. Brings customers and gives you a ride.', uber: 'Cars that take you there faster. Brings customers to the whole street.', train: 'A fast train along the whole street.', air: 'Planes that really take off. The fastest way to go far.' },
+  hk: { fleet: 'More trips', fare: 'Better tickets', hall: 'Bigger station' }, hkD: { fleet: 'More vehicles on the road. Earns {0} → {1} a minute.', fare: 'Passengers pay more: {0} → {1} a minute.', hall: 'More customers in every shop, and earns {0} → {1} a minute.' },
+  ter: 'Terrace', exTer: 'Outdoor tables across the street: {0} → {1} seats. Every guest pays {2} extra.', newSt: 'New station: {0}', exSt: 'One more step in the production, with its worker included. Everything made here sells for 25% more.',
+  ach: 'Achievements', achD: 'Titles and prize clothes', achN: '{0} of {1} reached', achGot: 'New title: {0}', useT: 'Use', usedT: 'In use', prize: 'Prize: {0}', lockd: 'Unlocks with the achievement “{0}”',
+  at: { sell1: 'Apprentice', sell2: 'Counter master', sell3: 'Sushi legend', rich1: 'Merchant', rich2: 'Millionaire', rich3: 'Tycoon', star1: 'Hotelier', star3: 'Grand manager', star5: 'Hotel king', place1: 'Explorer', place5: 'Mayor of the street', place15: 'Emperor', full1: 'Perfectionist', full5: 'Unstoppable', vip: 'Friend of VIPs', extra: 'Engineer', hub1: 'Driver', hub4: 'Captain', ride: 'Traveller', deco: 'Designer' },
+  ao: { sold: 'Products sold', earned: 'Total takings', star: 'Hotel stars', places: 'Attractions open', full: 'Places that reached 100%', vip: 'VIP customers served', extra: 'New stations built', hubs: 'Transport stations built', ride: 'Trips made', deco: 'Places decorated' },
+  ad: { get: 'Watch: +{0}', t: 'Advert', wait: '{0} s left', take: 'Collect {0}', no: 'Give up', got: 'You received {0}', visit: 'Discover it on Via dei Sapori' },
   up3: { place: 'Build: {0}', car: 'Transporter {0}', pl: 'More places' }, needPlace: 'First build: {0}', places: 'Attractions', placesT: 'Your attractions', placesN: '{0} of {1} open', secret: 'Surprise', secretD: 'You find out what it is when you open the one before.', secretN: 'Every player gets the 15 attractions in a different order.', manage: 'Manage', back: 'All attractions', nowOpen: 'Open',
   exCar: 'Transporters moving products here: {0} → {1}. They work together, also next to the conveyor.', exPl: 'More guests can enjoy it together: {0} → {1} places. Each one pays {2} extra.', allPlaces: 'All 15 attractions are open!',
 
@@ -230,4 +281,11 @@ Object.assign(L.it.role, { storer: 'Magazziniere', maker: 'Preparatore' }); Obje
 Object.assign(L.it.ex, { mac1: 'Un nastro porta i prodotti a tutte le postazioni, fino alla cassa e ai tavoli. Trasportatori e personale restano. Serve anche per la sala con tavoli.' }); Object.assign(L.en.ex, { mac1: 'A belt takes products to all stations, up to the till and the tables. Transporters and staff stay. You also need it for the dining room.' });
 Object.assign(L.it, { news: 'Novità della 3.0', newsL: ['15 nuove attrazioni sulla tua via: palestra, spa, teatro, cinema, campi sportivi, piscina, parco, discoteca, casinò e altro.', 'Ogni giocatore le riceve in un ordine diverso. La prima si sblocca quando apri l\'hotel.', 'Fino a 3 trasportatori in ogni locale.', 'I tuoi progressi sono tutti al loro posto.'] });
 Object.assign(L.en, { news: 'New in 3.0', newsL: ['15 new attractions on your street: gym, spa, theatre, cinema, sports fields, pool, park, disco, casino and more.', 'Every player gets them in a different order. The first one unlocks when your hotel opens.', 'Up to 3 transporters in every shop.', 'All your progress is still here.'] });
-if (typeof module !== 'undefined') Object.assign(globalThis, { VERSION, RUSH_EVERY, RUSH_LEN, MILESTONES, MILE_PAY, SKILLS, TSEAT, DECO, decoParts, BUILD_MIN, SHOP_MIN, HOTEL_MIN, SKILL_MIN, SHOPS, PLACES, PI0, placeI, P0, PW, PLACE_V, PLACE_COST, AREA, REG, COUNTER, BIN, HALL, SEC, hallEnd, SEAT, FH, REC, DESK, LIFT, ROOMS, ROOM, PIECES, LOBBY, PIECE_COST, LOBBY_COST, LOBBY_STAR, STARS, STAR_MULT, NIGHT, HCOST, room$, priceLevel, priceFactor, nice, L });
+Object.assign(L.it.st, { wash: 'Lavaggio', rice: 'Riso e alga', rinse: 'Lavaggio', ice: 'Ghiaccio', mid: 'Smistamento', pack: 'Confezione' }); Object.assign(L.en.st, { wash: 'Washing', rice: 'Rice and nori', rinse: 'Washing', ice: 'Ice', mid: 'Sorting', pack: 'Packing' });
+Object.assign(L.it.role, { washer: 'Addetto al lavaggio', ricer: 'Addetto al riso', rinser: 'Addetto al lavaggio', icer: 'Addetto al ghiaccio', sorter: 'Addetto allo smistamento', packer: 'Addetto alle confezioni' }); Object.assign(L.en.role, { washer: 'Washer', ricer: 'Rice cook', rinser: 'Washer', icer: 'Ice maker', sorter: 'Sorter', packer: 'Packer' });
+Object.assign(L.it.item, { fish2: 'Pesce lavato', kit: 'Riso pronto', fresh: 'Frutta lavata', blend: 'Succo ghiacciato' }); Object.assign(L.en.item, { fish2: 'washed fish', kit: 'rice sets', fresh: 'washed fruit', blend: 'iced juice' });
+for (const p of PLACES) { L.it.item[p.A + '2'] = L.it.item[p.A] + ' (pronto)'; L.it.item[p.A + '3'] = L.it.item[p.B] + ' (da confezionare)'; L.en.item[p.A + '2'] = L.en.item[p.A] + ' (sorted)'; L.en.item[p.A + '3'] = L.en.item[p.B] + ' (to pack)'; }
+Object.assign(L.it.mk.v, { gold: 'Oro', pilot: 'Pilota', space: 'Astronauta', hero: 'Supereroe', royal: 'Reale', ninja: 'Ninja', crown: 'Corona', shades: 'Occhiali da sole', beret: 'Basco', phones: 'Cuffie', halo: 'Aureola', pcap: 'Cappello da autista' }); Object.assign(L.en.mk.v, { gold: 'Gold', pilot: 'Pilot', space: 'Astronaut', hero: 'Superhero', royal: 'Royal', ninja: 'Ninja', crown: 'Crown', shades: 'Sunglasses', beret: 'Beret', phones: 'Headphones', halo: 'Halo', pcap: 'Driver cap' });
+Object.assign(L.it, { news: 'Novità della 4.0', newsL: ['Due nuove postazioni in ogni locale: la produzione ha più passaggi e i prodotti valgono di più.', 'Dall\'altra parte della via: terrazze, strada e quattro stazioni (bus, Uber, treno, aeroporto) per viaggiare e guadagnare.', 'Traguardi con titoli e vestiti premio: li trovi nel tuo edificio.', 'Ti manca poco per un potenziamento? Un breve video ti dà il resto.', 'I locali possono scendere sotto il 100%, perché ci sono cose nuove da comprare. Chi era già al 100% può sempre decorare.'] });
+Object.assign(L.en, { news: 'New in 4.0', newsL: ['Two new stations in every shop: production has more steps and products are worth more.', 'Across the street: terraces, a road and four stations (bus, Uber, train, airport) to travel with and earn from.', 'Achievements with titles and prize clothes: find them in your building.', 'Almost enough for an upgrade? A short video gives you the rest.', 'Shops can show less than 100%, because there are new things to buy. If you were at 100% you can still decorate.'] });
+if (typeof module !== 'undefined') Object.assign(globalThis, { VERSION, RUSH_EVERY, RUSH_LEN, MILESTONES, MILE_PAY, SKILLS, TERX, TSPOT, SOUTH, LANE, RAIL, HZ, STOPX, HUBS, HUBK, HUB_MIN, hubAt, ACH, ADS, TSEAT, DECO, decoParts, BUILD_MIN, SHOP_MIN, HOTEL_MIN, SKILL_MIN, SHOPS, PLACES, PI0, placeI, P0, PW, PLACE_V, PLACE_COST, AREA, REG, COUNTER, BIN, HALL, SEC, hallEnd, SEAT, FH, REC, DESK, LIFT, ROOMS, ROOM, PIECES, LOBBY, PIECE_COST, LOBBY_COST, LOBBY_STAR, STARS, STAR_MULT, NIGHT, HCOST, room$, priceLevel, priceFactor, nice, L });
